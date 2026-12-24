@@ -70,17 +70,6 @@
           <i data-lucide="log-in" class="w-4 h-4"></i>
           <span>Masuk ke POS Keuangan</span>
         </button>
-
-        <div id="cloudflareApiConfigWrap" class="hidden pt-2 border-t border-slate-200 space-y-2">
-          <button type="button" onclick="toggleLoginApiBox()" class="text-[11px] font-bold text-emerald-800 hover:underline flex items-center gap-1">
-            <i data-lucide="server" class="w-3.5 h-3.5"></i>
-            <span>Atur URL Server API GAS (`Code.gs`)</span>
-          </button>
-          <div id="loginApiBox" class="hidden space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <input id="loginApiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-[11px] bg-white">
-            <button type="button" onclick="savePosApiUrlFromLogin()" class="px-3 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[11px]">Simpan URL Server</button>
-          </div>
-        </div>
       </form>
     </div>
   </div>
@@ -9511,9 +9500,6 @@
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      if (!isRunningInsideGas()) {
-        document.getElementById('cloudflareApiConfigWrap')?.classList.remove('hidden');
-      }
       if (typeof lucide !== 'undefined') lucide.createIcons();
       try {
         const saved = sessionStorage.getItem(STORAGE_POS_USER);
