@@ -2202,7 +2202,95 @@
     let posAllocations = {}; // { ID_Tagihan: amount }
     let posPaymentMethod = 'Cash';
     let recCurrentPage = 1;
-    const REC_PAGE_SIZE = 30;
+    let recPageSize = (() => { try { const v = localStorage.getItem('ALQALAM_PG_POS_rec'); return v ? (v === 'ALL' ? 999999 : (Number(v) || 25)) : 25; } catch (e) { return 25; } })();
+    function getRecPageSize(total) { return recPageSize >= 999999 ? Math.max(1, total || 1) : Math.max(1, recPageSize || 25); }
+    window.__setPosRecPageSize = function (val) {
+      recPageSize = val === 'ALL' ? 999999 : (Number(val) || 25);
+      recCurrentPage = 1;
+      try { localStorage.setItem('ALQALAM_PG_POS_rec', val); } catch (e) {}
+      renderReceivablesView();
+    };
+    window.__goPosRecPage = function (p) {
+      recCurrentPage = Math.max(1, Number(p) || 1);
+      renderReceivablesView();
+    };
+
+    /* ================= SHARED PAGINATION HELPER (15/20/25/50/100/Semua) ================= */
+    const __posPgState = {};
+    const __posPgHandlers = {};
+    function applyPosTablePagination(key, rows, opts) {
+      const stKey = 'ALQALAM_PG_POS_' + key;
+      if (!__posPgState[key]) {
+        let defSize = 25;
+        try { const sv = localStorage.getItem(stKey); if (sv) defSize = sv === 'ALL' ? 999999 : (Number(sv) || 25); } catch (e) {}
+        __posPgState[key] = { page: 1, size: defSize, lastFilterKey: null };
+      }
+      const st = __posPgState[key];
+      const fKey = opts && opts.filterKey !== undefined ? String(opts.filterKey) : '';
+      if (st.lastFilterKey !== null && st.lastFilterKey !== fKey) st.page = 1;
+      st.lastFilterKey = fKey;
+      __posPgHandlers[key] = opts.rerender;
+      const total = rows.length;
+      const effSize = st.size >= 999999 ? Math.max(1, total) : Math.max(1, st.size);
+      const totalPages = Math.max(1, Math.ceil(total / effSize));
+      if (st.page > totalPages) st.page = totalPages;
+      if (st.page < 1) st.page = 1;
+      const start = (st.page - 1) * effSize;
+      const end = Math.min(total, start + effSize);
+      const items = rows.slice(start, end);
+
+      let bar = opts.barId ? document.getElementById(opts.barId) : document.getElementById('pgBar_' + key);
+      if (!bar && opts.tbodyId) {
+        const tb = document.getElementById(opts.tbodyId);
+        const wrap = tb ? (tb.closest('.overflow-x-auto, .overflow-auto') || tb.closest('table')) : null;
+        if (wrap) {
+          bar = document.createElement('div');
+          bar.id = 'pgBar_' + key;
+          bar.className = 'pt-2.5 mt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]';
+          wrap.insertAdjacentElement('afterend', bar);
+        }
+      }
+      if (bar) {
+        const curOpt = st.size >= 999999 ? 'ALL' : String(st.size);
+        const winStart = Math.max(1, st.page - 2);
+        const winEnd = Math.min(totalPages, winStart + 4);
+        let pBtns = '';
+        for (let p = winStart; p <= winEnd; p++) {
+          pBtns += `<button type="button" onclick="__pgGoPos('${key}',${p})" class="px-2 py-1 rounded border text-[11px] ${p === st.page ? 'bg-emerald-700 text-white border-emerald-700 font-bold' : 'bg-white border-slate-200 hover:bg-slate-100'}">${p}</button>`;
+        }
+        bar.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2 text-slate-500">
+            <span>Halaman <strong class="text-slate-800">${st.page}</strong>/${totalPages} &bull; Baris <strong>${total ? start + 1 : 0}&ndash;${end}</strong> dari <strong>${total}</strong> data</span>
+            <label class="inline-flex items-center gap-1">
+              <span>| Tampil:</span>
+              <select onchange="__pgSizePos('${key}',this.value)" class="border border-slate-200 rounded-md px-1.5 py-0.5 text-[11px] bg-slate-50 font-bold text-slate-700">
+                ${['15','20','25','50','100','ALL'].map(v => `<option value="${v}" ${curOpt === v ? 'selected' : ''}>${v === 'ALL' ? 'Semua' : v}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="__pgGoPos('${key}',1)" ${st.page <= 1 ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40">&laquo;</button>
+            <button type="button" onclick="__pgGoPos('${key}',${st.page - 1})" ${st.page <= 1 ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40">&lsaquo;</button>
+            ${pBtns}
+            <button type="button" onclick="__pgGoPos('${key}',${st.page + 1})" ${st.page >= totalPages ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40">&rsaquo;</button>
+            <button type="button" onclick="__pgGoPos('${key}',${totalPages})" ${st.page >= totalPages ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40">&raquo;</button>
+          </div>
+        `;
+      }
+      return items;
+    }
+    window.__pgSizePos = function (key, val) {
+      if (!__posPgState[key]) __posPgState[key] = { page: 1, size: 25, lastFilterKey: null };
+      __posPgState[key].size = val === 'ALL' ? 999999 : (Number(val) || 25);
+      __posPgState[key].page = 1;
+      try { localStorage.setItem('ALQALAM_PG_POS_' + key, val); } catch (e) {}
+      if (typeof __posPgHandlers[key] === 'function') __posPgHandlers[key]();
+    };
+    window.__pgGoPos = function (key, page) {
+      if (!__posPgState[key]) return;
+      __posPgState[key].page = Math.max(1, Number(page) || 1);
+      if (typeof __posPgHandlers[key] === 'function') __posPgHandlers[key]();
+    };
     let recSelectedStudentId = '';
     let recExpandedGroups = {};
     let recQuickPayAlloc = {};
@@ -5606,15 +5694,17 @@
       if (checked) recSelectedWaIds.add(idSiswa);
       else recSelectedWaIds.delete(idSiswa);
       const studentList = getFilteredRecStudentList();
-      const start = (recCurrentPage - 1) * REC_PAGE_SIZE;
-      const sliceIds = studentList.slice(start, start + REC_PAGE_SIZE).map(s => s.ID_Siswa);
+      const ps = getRecPageSize(studentList.length);
+      const start = (recCurrentPage - 1) * ps;
+      const sliceIds = studentList.slice(start, start + ps).map(s => s.ID_Siswa);
       updateRecWaSelectionUi(sliceIds);
     }
 
     function toggleRecWaSelectPage(checked) {
       const studentList = getFilteredRecStudentList();
-      const start = (recCurrentPage - 1) * REC_PAGE_SIZE;
-      studentList.slice(start, start + REC_PAGE_SIZE).forEach(s => {
+      const ps = getRecPageSize(studentList.length);
+      const start = (recCurrentPage - 1) * ps;
+      studentList.slice(start, start + ps).forEach(s => {
         if (checked) {
           if (!getStudentReminderStats(s.ID_Siswa).sentThisPeriod) recSelectedWaIds.add(s.ID_Siswa);
         } else {
@@ -5670,10 +5760,12 @@
 
       const studentList = getFilteredRecStudentList();
       const filteredItemCount = studentList.reduce((sum, s) => sum + s.items.length, 0);
-      const totalPages = Math.max(1, Math.ceil(studentList.length / REC_PAGE_SIZE));
+      const effSize = getRecPageSize(studentList.length);
+      const totalPages = Math.max(1, Math.ceil(studentList.length / effSize));
       if (recCurrentPage > totalPages) recCurrentPage = totalPages;
-      const start = (recCurrentPage - 1) * REC_PAGE_SIZE;
-      const slice = studentList.slice(start, start + REC_PAGE_SIZE);
+      if (recCurrentPage < 1) recCurrentPage = 1;
+      const start = (recCurrentPage - 1) * effSize;
+      const slice = studentList.slice(start, start + effSize);
 
       document.getElementById('receivablesTableBody').innerHTML = slice.length ? slice.map(s => {
         const badgeCls = s.hasPartial ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
@@ -5716,12 +5808,29 @@
       updateRecWaSelectionUi(slice.map(s => s.ID_Siswa));
 
       const grandSisa = studentList.reduce((sum, s) => sum + s.sisa, 0);
+      const curRecOpt = recPageSize >= 999999 ? 'ALL' : String(recPageSize);
+      const winStart = Math.max(1, recCurrentPage - 2);
+      const winEnd = Math.min(totalPages, winStart + 4);
+      let recPageBtns = '';
+      for (let p = winStart; p <= winEnd; p++) {
+        recPageBtns += `<button type="button" onclick="__goPosRecPage(${p})" class="px-2 py-1 rounded border text-[11px] ${p === recCurrentPage ? 'bg-emerald-700 text-white border-emerald-700 font-bold' : 'bg-white border-slate-200 hover:bg-slate-100'}">${p}</button>`;
+      }
       document.getElementById('receivablesPager').innerHTML = `
-        <div>Menampilkan ${studentList.length ? start + 1 : 0}-${Math.min(start + REC_PAGE_SIZE, studentList.length)} dari <strong>${studentList.length} siswa</strong> (${filteredItemCount} tagihan &bull; Total Sisa: <strong class="text-rose-600">${formatRp(grandSisa)}</strong>)</div>
-        <div class="flex items-center gap-1.5">
-          <button type="button" ${recCurrentPage <= 1 ? 'disabled' : ''} onclick="recCurrentPage--;renderReceivablesView();" class="px-2.5 py-1 rounded-lg border bg-white disabled:opacity-40 font-bold">&lsaquo; Prev</button>
-          <span class="font-bold">Hal ${recCurrentPage} / ${totalPages}</span>
-          <button type="button" ${recCurrentPage >= totalPages ? 'disabled' : ''} onclick="recCurrentPage++;renderReceivablesView();" class="px-2.5 py-1 rounded-lg border bg-white disabled:opacity-40 font-bold">Next &rsaquo;</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <span>Menampilkan ${studentList.length ? start + 1 : 0}-${Math.min(start + effSize, studentList.length)} dari <strong>${studentList.length} siswa</strong> (${filteredItemCount} tagihan &bull; Total Sisa: <strong class="text-rose-600">${formatRp(grandSisa)}</strong>)</span>
+          <label class="inline-flex items-center gap-1 text-slate-600">
+            <span>| Tampil:</span>
+            <select onchange="__setPosRecPageSize(this.value)" class="border border-slate-200 rounded-md px-1.5 py-0.5 text-[11px] bg-slate-50 font-bold text-slate-700">
+              ${['15','20','25','50','100','ALL'].map(v => `<option value="${v}" ${curRecOpt === v ? 'selected' : ''}>${v === 'ALL' ? 'Semua' : v}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" ${recCurrentPage <= 1 ? 'disabled' : ''} onclick="__goPosRecPage(1)" class="px-2 py-1 rounded border bg-white disabled:opacity-40 font-bold">&laquo;</button>
+          <button type="button" ${recCurrentPage <= 1 ? 'disabled' : ''} onclick="__goPosRecPage(${recCurrentPage - 1})" class="px-2 py-1 rounded border bg-white disabled:opacity-40 font-bold">&lsaquo;</button>
+          ${recPageBtns}
+          <button type="button" ${recCurrentPage >= totalPages ? 'disabled' : ''} onclick="__goPosRecPage(${recCurrentPage + 1})" class="px-2 py-1 rounded border bg-white disabled:opacity-40 font-bold">&rsaquo;</button>
+          <button type="button" ${recCurrentPage >= totalPages ? 'disabled' : ''} onclick="__goPosRecPage(${totalPages})" class="px-2 py-1 rounded border bg-white disabled:opacity-40 font-bold">&raquo;</button>
         </div>
       `;
     }
@@ -5856,7 +5965,8 @@
 
       const tbody = document.getElementById('obSavedTableBody');
       if (!tbody) return;
-      tbody.innerHTML = filtered.length ? filtered.map(i => {
+      const pageSavedOb = applyPosTablePagination('obSaved', filtered, { tbodyId: 'obSavedTableBody', filterKey: `${unitFilter}|${segFilter}|${stFilter}|${q}|${filtered.length}`, rerender: renderOpeningBalanceSavedList });
+      tbody.innerHTML = pageSavedOb.length ? pageSavedOb.map(i => {
         const isAlm = isInvoiceAlumniRec(i);
         const badgeCls = i.Status_Tagihan === 'Lunas'
           ? 'bg-emerald-100 text-emerald-800'
@@ -7550,7 +7660,8 @@
 
       renderSeragamDasarTable(ta, schemes);
 
-      document.getElementById('discountsTableBody').innerHTML = discounts.length ? discounts.map(d => {
+      const pageDiscounts = applyPosTablePagination('discounts', discounts, { tbodyId: 'discountsTableBody', filterKey: `${ta}|${discounts.length}`, rerender: renderSchemesView });
+      document.getElementById('discountsTableBody').innerHTML = pageDiscounts.length ? pageDiscounts.map(d => {
         const mkInfo = d.Jenis_Diskon === 'ANAK_KARYAWAN'
           ? ` <span class="text-[10px] text-emerald-700 font-bold">(${d.Min_MK_Tahun} s/d &lt;${d.Max_MK_Tahun} thn)</span>`
           : '';
@@ -8235,11 +8346,12 @@
         return checkStudentAlumniPosUI(s, byId).ok;
       });
       if (badge) badge.textContent = `${linked.length} siswa tertaut`;
+      const pageLinked = applyPosTablePagination('siblingLinks', linked, { tbodyId: 'siblingLinksTableBody', filterKey: String(linked.length), rerender: renderSiblingLinksSection });
       if (!linked.length) {
         tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">Belum ada siswa yang ditandai memiliki saudara kandung aktif atau alumni Al Qalam.</td></tr>`;
         return;
       }
-      tbody.innerHTML = linked.map(s => {
+      tbody.innerHTML = pageLinked.map(s => {
         const sib = s.Saudara_ID ? byId[s.Saudara_ID] : null;
         const sibChk = (s.Punya_Saudara_Aktif === 'Ya' && sib) ? checkSiblingEligibilityPosUI(sib, s.Tahun_Ajaran || activeTa) : { ok: false, badge: '-' };
         const alumChk = checkStudentAlumniPosUI(s, byId);
@@ -8540,8 +8652,9 @@
 
       const badge = document.getElementById('negCountBadge');
       if (badge) badge.textContent = `${rows.length} kesepakatan`;
+      const pageRows = applyPosTablePagination('negotiations', rows, { tbodyId: 'negosiasiYatimTableBody', filterKey: `${taFilter}|${unitFilter}|${stFilter}|${kondFilter}|${q}|${rows.length}`, rerender: renderNegosiasiYatimSection });
 
-      tbody.innerHTML = rows.length ? rows.map(n => {
+      tbody.innerHTML = pageRows.length ? pageRows.map(n => {
         const kond = resolveNegKondisiUI(n);
         const kondCls = kond === 'Yatim / Piatu'
           ? 'bg-amber-100 text-amber-900'
@@ -9120,7 +9233,8 @@
           <div class="p-3 rounded-xl bg-slate-50 border"><div class="text-[10px] font-bold text-slate-500">Cash (Tunai)</div><div class="text-base font-extrabold">${formatRp(cashSum)}</div></div>
           <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-900">Transfer Bank</div><div class="text-base font-extrabold text-sky-900">${formatRp(tfSum)}</div></div>
         `;
-        document.getElementById('repTrxTableBody').innerHTML = list.length ? list.map(t => `
+        const pageList = applyPosTablePagination('repTrx', list, { tbodyId: 'repTrxTableBody', filterKey: String(list.length) + '|' + (list[0]?.ID_Transaksi || ''), rerender: renderReportsView });
+        document.getElementById('repTrxTableBody').innerHTML = pageList.length ? pageList.map(t => `
           <tr class="hover:bg-slate-50 ${t.Status_Transaksi === 'Void' ? 'opacity-50 line-through' : ''}">
             <td class="py-2 px-3 font-bold">${escHtml(t.No_Kwitansi)}<div class="text-[10px] font-normal text-slate-500">${escHtml(t.Tanggal_Bayar)}</div></td>
             <td class="py-2 px-3 font-semibold">${escHtml(t.Nama_Siswa)}<div class="text-[10px] text-slate-500">${escHtml(t.Unit_Sekolah)} &bull; ${escHtml(t.Kelas_Saat_Bayar)}</div></td>
@@ -9137,7 +9251,8 @@
         `).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada transaksi.</td></tr>`;
       } else if (reportTab === 'piutang') {
         const rows = buildStudentSummaryReportRows();
-        document.getElementById('repStudentPiutangBody').innerHTML = rows.length ? rows.map(r => `
+        const pageRows = applyPosTablePagination('repPiutang', rows, { tbodyId: 'repStudentPiutangBody', filterKey: String(rows.length), rerender: renderReportsView });
+        document.getElementById('repStudentPiutangBody').innerHTML = pageRows.length ? pageRows.map(r => `
           <tr class="hover:bg-slate-50">
             <td class="py-2 px-3 font-bold">${escHtml(r.Nama)}<div class="text-[10px] text-slate-500 font-normal">${escHtml(r.Unit)} &bull; ${escHtml(r.Kelas)}</div></td>
             <td class="py-2 px-3 text-[11px] text-slate-600">${escHtml(r.StatusDiskon)}</td>
@@ -9159,7 +9274,8 @@
           agg[k].netto += i.Nominal_Netto; agg[k].paid += i.Total_Dibayar; agg[k].sisa += i.Sisa_Piutang;
         });
         const list = Object.values(agg).sort((a, b) => a.unit.localeCompare(b.unit));
-        document.getElementById('repUnitSummaryBody').innerHTML = list.length ? list.map(r => `
+        const pageUnitSum = applyPosTablePagination('repUnit', list, { tbodyId: 'repUnitSummaryBody', filterKey: String(list.length), rerender: renderReportsView });
+        document.getElementById('repUnitSummaryBody').innerHTML = pageUnitSum.length ? pageUnitSum.map(r => `
           <tr class="hover:bg-slate-50">
             <td class="py-2 px-3 font-bold">${escHtml(r.unit)}</td>
             <td class="py-2 px-3 font-bold">${escHtml(r.kat)}</td>
@@ -9263,9 +9379,10 @@
       const rows = allLogs.filter(l => {
         if (!q) return true;
         return `${l.Tanggal_Kirim} ${l.Nama_Siswa} ${l.NIS} ${l.Unit_Sekolah} ${l.Periode_Reminder} ${l.Kategori_Biaya} ${l.Petugas}`.toLowerCase().includes(q);
-      }).slice(0, 300);
+      });
+      const pageRows = applyPosTablePagination('waLogs', rows, { tbodyId: 'waReminderHistoryTableBody', filterKey: `${q}|${rows.length}`, rerender: renderWaReminderHistoryTable });
 
-      tbody.innerHTML = rows.length ? rows.map(l => `
+      tbody.innerHTML = pageRows.length ? pageRows.map(l => `
         <tr class="hover:bg-slate-50">
           <td class="py-1.5 px-3 font-mono text-[10px] text-slate-600 whitespace-nowrap">${escHtml(l.Tanggal_Kirim || '-')}</td>
           <td class="py-1.5 px-3 font-bold text-slate-900">${escHtml(l.Nama_Siswa || '-')}<div class="text-[10px] font-normal text-slate-400">${escHtml(l.Unit_Sekolah || '-')}${l.NIS ? ' • NIS ' + escHtml(l.NIS) : ''}</div></td>
@@ -9385,7 +9502,9 @@
         link.classList.remove('hidden');
       }
 
-      document.getElementById('posUsersTableBody').innerHTML = (posState.users || []).map(u => `
+      const posUsers = posState.users || [];
+      const pagePosUsers = applyPosTablePagination('posUsers', posUsers, { tbodyId: 'posUsersTableBody', filterKey: String(posUsers.length), rerender: renderSettingsView });
+      document.getElementById('posUsersTableBody').innerHTML = pagePosUsers.map(u => `
         <tr class="hover:bg-slate-50">
           <td class="py-2 px-2 font-bold">${escHtml(u.Username)}</td>
           <td class="py-2 px-2">${escHtml(u.Nama_Lengkap)}</td>
@@ -9409,7 +9528,8 @@
         if (!q) return true;
         return `${l.Timestamp} ${l.User_Pelaku} ${l.Aksi} ${l.Target_ID} ${l.Ringkasan} ${l.Detail_Perubahan}`.toLowerCase().includes(q);
       });
-      tbody.innerHTML = list.length ? list.map(l => `
+      const pageList = applyPosTablePagination('posAudit', list, { tbodyId: 'posAuditLogBody', filterKey: `${q}|${list.length}`, rerender: renderPosAuditLogTable });
+      tbody.innerHTML = pageList.length ? pageList.map(l => `
         <tr class="hover:bg-slate-50">
           <td class="py-1.5 px-3 font-mono text-[10px] text-slate-500 whitespace-nowrap">${escHtml(l.Timestamp || '-')}</td>
           <td class="py-1.5 px-3 font-bold text-slate-800 whitespace-nowrap">${escHtml(l.User_Pelaku || '-')}</td>
