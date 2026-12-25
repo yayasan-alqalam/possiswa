@@ -1240,20 +1240,32 @@
 
         <!-- ================= VIEW 7: PENGATURAN & USER ================= -->
         <section id="view-settings" class="hidden space-y-4">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5 font-bold">
+              <button type="button" id="setTabBtnConfig" onclick="switchPosSettingsTab('config')" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white transition">Pengaturan &amp; Koneksi</button>
+              <button type="button" id="setTabBtnUsers" onclick="switchPosSettingsTab('users')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Manajemen User &amp; Role (CRUD)</button>
+              <button type="button" id="setTabBtnAudit" onclick="switchPosSettingsTab('audit')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Log Audit Aktivitas</button>
+            </div>
+            <a id="setPosSheetLink" href="#" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] hover:bg-emerald-100 hidden">Buka Google Sheet Database POS &rarr;</a>
+          </div>
+
+          <!-- SUB-TAB 1: PENGATURAN & KONEKSI -->
+          <div id="setPaneConfig" class="text-xs">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 max-w-4xl">
               <h3 class="font-extrabold text-sm text-slate-900">Pengaturan Integrasi &amp; Kebijakan POS</h3>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">URL Web App GAS SIS Utama (`/exec` — Otomatis Tarik Data Siswa)</label>
                 <input id="setSiswaWebAppUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono text-[11px]">
               </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">ID Spreadsheet SIS Utama (Terisi otomatis jika terhubung / Opsional)</label>
-                <input id="setSiswaId" type="text" placeholder="Otomatis terdeteksi dari Drive atau Web App SIS" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">ID Spreadsheet HRIS Utama</label>
-                <input id="setHrisId" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">ID Spreadsheet SIS Utama (Opsional)</label>
+                  <input id="setSiswaId" type="text" placeholder="Otomatis terdeteksi dari Drive atau Web App SIS" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">ID Spreadsheet HRIS Utama</label>
+                  <input id="setHrisId" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono">
+                </div>
               </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Mode Kombinasi Diskon (Jika Siswa Punya &gt;1 Status Diskon)</label>
@@ -1266,58 +1278,106 @@
                 <label class="block font-bold text-slate-600 mb-1">Daftar Rekening Bank Transfer (Pisahkan dengan `|`)</label>
                 <input id="setBankList" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
               </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">Nama Lembaga di Struk Kwitansi</label>
-                <input id="setNamaStruk" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">Alamat / Keterangan Struk Kwitansi</label>
-                <input id="setAlamatStruk" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Nama Lembaga di Struk Kwitansi</label>
+                  <input id="setNamaStruk" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Alamat / Keterangan Struk Kwitansi</label>
+                  <input id="setAlamatStruk" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
               </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Konfigurasi Kelas Awal per Unit (JSON)</label>
                 <textarea id="setKelasAwalJson" rows="3" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono text-[11px]"></textarea>
               </div>
-              <div class="flex items-center justify-between pt-1">
-                <a id="setPosSheetLink" href="#" target="_blank" class="text-emerald-700 font-bold hover:underline hidden">Buka Google Sheet Database POS &rarr;</a>
+              <div class="flex items-center justify-end pt-1">
                 <button id="btnSavePosSettings" type="button" onclick="savePosSettingsUI()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold flex items-center gap-1.5">Simpan Pengaturan</button>
               </div>
             </div>
+          </div>
 
+          <!-- SUB-TAB 2: MANAJEMEN USER & MATRIKS ROLE CRUD -->
+          <div id="setPaneUsers" class="hidden space-y-4 text-xs">
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="font-extrabold text-sm text-slate-900">Manajemen User Kasir &amp; Admin Keuangan</h3>
-                <button type="button" onclick="openPosUserModal()" class="px-3 py-1.5 rounded-xl bg-emerald-700 text-white font-bold">+ Tambah User</button>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Manajemen Akun User POS Keuangan</h3>
+                  <p class="text-[11px] text-slate-500">Atur username, role, dan pembatasan Cakupan Unit Kerja tiap akun.</p>
+                </div>
+                <button id="btnAddPosUser" type="button" onclick="openPosUserModal()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold">+ Tambah User</button>
               </div>
-              <div class="overflow-x-auto">
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
                 <table class="w-full text-xs text-left">
                   <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b">
                     <tr>
-                      <th class="py-2 px-2">Username</th>
-                      <th class="py-2 px-2">Nama</th>
-                      <th class="py-2 px-2">Role</th>
-                      <th class="py-2 px-2 text-center">Status</th>
-                      <th class="py-2 px-2 text-center">Aksi</th>
+                      <th class="py-2 px-3">Username</th>
+                      <th class="py-2 px-3">Nama</th>
+                      <th class="py-2 px-3">Role</th>
+                      <th class="py-2 px-3">Cakupan Unit</th>
+                      <th class="py-2 px-3 text-center">Status</th>
+                      <th class="py-2 px-3 text-center">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="posUsersTableBody" class="divide-y divide-slate-100"></tbody>
                 </table>
               </div>
             </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Matriks Role &amp; Hak Akses (CRUD per Side Menu, Sub-Side Menu &amp; Tab Menu)</h3>
+                  <p class="text-[11px] text-slate-500">Centang <strong>R</strong> (Lihat/Buka Menu), <strong>C</strong> (Tambah/Proses), <strong>U</strong> (Edit/Salin/Void), <strong>D</strong> (Hapus/Clear). Jika R tidak dicentang, menu otomatis tersembunyi.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button id="btnAddPosRole" type="button" onclick="createNewPosRoleUI()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px]">+ Tambah Role</button>
+                  <button id="btnDeletePosRole" type="button" onclick="deleteSelectedPosRoleUI()" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-[11px]">Hapus Role</button>
+                  <button id="btnSavePosRoleMatrix" type="button" onclick="savePosRoleMatrixUI()" class="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-[11px]">Simpan Matriks Hak Akses</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="posRoleTabsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+                <div id="posRoleQuickToggles" class="flex items-center gap-1.5 text-[10px]">
+                  <button type="button" onclick="quickTogglePosRolePerms('READ_ONLY')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">Read-Only Semua</button>
+                  <button type="button" onclick="quickTogglePosRolePerms('ALL_CRUD')" class="px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 font-bold text-emerald-900">Full CRUD Semua</button>
+                  <button type="button" onclick="quickTogglePosRolePerms('CLEAR')" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 font-bold text-rose-700">Kosongkan</button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-emerald-900 text-white text-[10px] uppercase">
+                    <tr>
+                      <th class="py-2 px-3">Menu / Sub-Side Menu / Tab Menu</th>
+                      <th class="py-2 px-3 w-28 text-center">Jenis</th>
+                      <th class="py-2 px-2 w-16 text-center" title="Create / Tambah / Proses">C</th>
+                      <th class="py-2 px-2 w-16 text-center" title="Read / Lihat / Buka Menu">R</th>
+                      <th class="py-2 px-2 w-16 text-center" title="Update / Edit / Salin / Void">U</th>
+                      <th class="py-2 px-2 w-16 text-center" title="Delete / Hapus / Clear">D</th>
+                    </tr>
+                  </thead>
+                  <tbody id="posRoleMatrixBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <!-- SUB-TAB 3: LOG AUDIT AKTIVITAS -->
+          <div id="setPaneAudit" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
                 <h3 class="font-extrabold text-sm text-slate-900">Log Audit Aktivitas Sensitif (POS Siswa)</h3>
-                <p class="text-[11px] text-slate-500">Rekam jejak otomatis pembatalan (Void), hapus transaksi/tagihan, negosiasi &amp; upload massal (read-only).</p>
+                <p class="text-[11px] text-slate-500">Rekam jejak otomatis pembatalan (Void), hapus transaksi/tagihan, negosiasi, hak akses &amp; upload massal (read-only).</p>
               </div>
               <div class="flex items-center gap-2">
                 <input id="posAuditSearch" type="text" oninput="renderPosAuditLogTable()" placeholder="Cari user, aksi, siswa..." class="w-48 border border-slate-200 rounded-xl px-3 py-1.5 bg-white text-xs">
                 <button type="button" onclick="exportPosAuditExcel()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px]">Export Log</button>
               </div>
             </div>
-            <div class="overflow-x-auto max-h-80 rounded-xl border border-slate-200">
+            <div class="overflow-x-auto max-h-96 rounded-xl border border-slate-200">
               <table class="w-full text-xs text-left">
                 <thead class="bg-slate-50 text-[10px] uppercase text-slate-500 border-b sticky top-0">
                   <tr>
@@ -1784,10 +1844,10 @@
           <label class="block font-bold mb-1">Password (kosongkan jika tidak ubah)</label>
           <input id="posUsrPassword" type="password" class="w-full border rounded-xl px-3 py-2">
         </div>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block font-bold mb-1">Role</label>
-            <select id="posUsrRole" class="w-full border rounded-xl px-2.5 py-2 bg-white">
+            <select id="posUsrRole" class="w-full border rounded-xl px-2.5 py-2 bg-white font-semibold">
               <option value="ADMIN_KEUANGAN">ADMIN_KEUANGAN</option>
               <option value="KASIR_UNIT">KASIR_UNIT</option>
             </select>
@@ -1799,6 +1859,12 @@
               <option value="Nonaktif">Nonaktif</option>
             </select>
           </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Cakupan Unit Kerja</label>
+          <select id="posUsrUnit" class="w-full border rounded-xl px-2.5 py-2 bg-white font-semibold">
+            <option value="Semua Unit">Semua Unit</option>
+          </select>
         </div>
       </div>
       <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
@@ -2603,14 +2669,17 @@
         Object.assign(posState, preloadedData);
         posState._secondaryLoaded = !preloadedData.lightBoot;
         populateGlobalSelectors();
+        applyPosRbacUI();
         updateSisBadge();
-        switchPosView('dashboard');
+        switchPosView(getFirstPermittedPosView());
         sendMsgToWaExtTargets({ type: 'ALQALAM_WA_PING' });
       } else {
         const kpi = document.getElementById('dashKpiGrid');
         if (kpi) kpi.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500 font-semibold">Memuat ringkasan Dashboard &amp; Piutang...</div>`;
+        applyPosRbacUI();
         await reloadPosData(false, true);
-        switchPosView('dashboard');
+        applyPosRbacUI();
+        switchPosView(getFirstPermittedPosView());
       }
     }
 
@@ -2664,6 +2733,7 @@
           posState.academicYearsList = Array.from(mergedTAs).sort();
         }
         populateGlobalSelectors();
+        applyPosRbacUI();
         updateSisBadge();
         renderCurrentView();
         sendMsgToWaExtTargets({ type: 'ALQALAM_WA_PING' });
@@ -2710,9 +2780,11 @@
 
       const unitSel = document.getElementById('globalUnitFilter');
       const prevU = unitSel.value || 'ALL';
-      const units = getUnitNamesList();
-      unitSel.innerHTML = `<option value="ALL">Semua Unit</option>` + units.map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
-      unitSel.value = prevU;
+      const userScopeUnit = getPosUserUnitScope();
+      const units = userScopeUnit ? [userScopeUnit] : getUnitNamesList();
+      unitSel.innerHTML = (userScopeUnit ? '' : `<option value="ALL">Semua Unit</option>`) + units.map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
+      unitSel.value = userScopeUnit || (units.includes(prevU) ? prevU : 'ALL');
+      unitSel.disabled = !!userScopeUnit;
 
       // Populate modal & generate selects
       const genTa = document.getElementById('genTaSelect');
@@ -2847,7 +2919,8 @@
         if (hasActiveTa) taEl.value = posState.activeTA;
       }
       const unitEl = document.getElementById('globalUnitFilter');
-      if (unitEl) unitEl.value = 'ALL';
+      const userScopeUnit = getPosUserUnitScope();
+      if (unitEl) unitEl.value = userScopeUnit || 'ALL';
       populatePosClassFilter();
 
       // View POS Kasir
@@ -2961,12 +3034,33 @@
     }
 
     function switchPosSubMenu(groupName, subKey) {
-      _posOpenMenuGroup = groupName;
       if (groupName === 'pos_spmb') {
+        const targetSub = subKey === 'kasir' ? 'kasir' : 'dash';
+        const permKey = 'pos_spmb:' + targetSub;
+        if (!hasPosPerm(permKey, 'r')) {
+          const fb = hasPosPerm('pos_spmb:dash', 'r') ? 'dash' : (hasPosPerm('pos_spmb:kasir', 'r') ? 'kasir' : '');
+          if (!fb) { alert('Anda tidak memiliki hak akses ke modul POS SPMB.'); return; }
+          subKey = fb;
+        }
+        _posOpenMenuGroup = groupName;
         switchPosView('pos_spmb', { spmbTab: subKey === 'kasir' ? 'kasir' : 'dash' });
       } else if (groupName === 'schemes') {
+        const targetSub = (subKey === 'dasar_seragam' || subKey === 'diskon') ? subKey : 'tarif';
+        if (!hasPosPerm('schemes:' + targetSub, 'r')) {
+          const fb = ['tarif', 'dasar_seragam', 'diskon'].find(k => hasPosPerm('schemes:' + k, 'r'));
+          if (!fb) { alert('Anda tidak memiliki hak akses ke Master Skema & Diskon.'); return; }
+          subKey = fb;
+        }
+        _posOpenMenuGroup = groupName;
         switchPosView('schemes', { schemeTab: (subKey === 'dasar_seragam' || subKey === 'diskon') ? subKey : 'tarif' });
       } else if (groupName === 'reports') {
+        const targetSub = (subKey === 'piutang' || subKey === 'unit') ? subKey : 'trx';
+        if (!hasPosPerm('reports:' + targetSub, 'r')) {
+          const fb = ['trx', 'piutang', 'unit'].find(k => hasPosPerm('reports:' + k, 'r'));
+          if (!fb) { alert('Anda tidak memiliki hak akses ke Laporan & Transaksi.'); return; }
+          subKey = fb;
+        }
+        _posOpenMenuGroup = groupName;
         switchPosView('reports', { repTab: (subKey === 'piutang' || subKey === 'unit') ? subKey : 'trx' });
       }
     }
@@ -3010,9 +3104,15 @@
     }
 
     function switchPosView(viewName, opts) {
+      if (!canAccessPosNavGroup(viewName)) {
+        const fb = getFirstPermittedPosView();
+        if (fb && fb !== viewName) viewName = fb;
+        else { alert('Anda tidak memiliki hak akses ke menu ini.'); return; }
+      }
       if (viewName === 'pos_spmb') {
         posKasirMode = 'SPMB';
-        posSpmbSubTab = (opts && opts.preservePosSelection && selectedPosStudentId) ? 'kasir' : (opts && opts.spmbTab ? opts.spmbTab : (posSpmbSubTab || 'dash'));
+        const reqSpmb = (opts && opts.preservePosSelection && selectedPosStudentId) ? 'kasir' : (opts && opts.spmbTab ? opts.spmbTab : (posSpmbSubTab || 'dash'));
+        posSpmbSubTab = hasPosPerm('pos_spmb:' + reqSpmb, 'r') ? reqSpmb : (hasPosPerm('pos_spmb:dash', 'r') ? 'dash' : 'kasir');
       } else if (viewName === 'pos') {
         posKasirMode = 'REGULER';
       }
@@ -3024,14 +3124,21 @@
         _posOpenMenuGroup = '';
       }
       resetAllViewFiltersToDefault(!!(opts && opts.preservePosSelection));
-      if (opts && opts.spmbTab) posSpmbSubTab = opts.spmbTab;
-      if (opts && opts.schemeTab) schemeSubTab = opts.schemeTab;
-      if (opts && opts.repTab) reportTab = opts.repTab;
+      if (opts && opts.spmbTab && hasPosPerm('pos_spmb:' + opts.spmbTab, 'r')) posSpmbSubTab = opts.spmbTab;
+      if (opts && opts.schemeTab && hasPosPerm('schemes:' + opts.schemeTab, 'r')) schemeSubTab = opts.schemeTab;
+      if (opts && opts.repTab && hasPosPerm('reports:' + opts.repTab, 'r')) reportTab = opts.repTab;
+      if (domSection === 'schemes' && !hasPosPerm('schemes:' + (schemeSubTab || 'tarif'), 'r')) {
+        schemeSubTab = ['tarif', 'dasar_seragam', 'diskon'].find(k => hasPosPerm('schemes:' + k, 'r')) || 'tarif';
+      }
+      if (domSection === 'reports' && !hasPosPerm('reports:' + (reportTab || 'trx'), 'r')) {
+        reportTab = ['trx', 'piutang', 'unit'].find(k => hasPosPerm('reports:' + k, 'r')) || 'trx';
+      }
       document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
       document.getElementById('view-' + domSection)?.classList.remove('hidden');
 
       syncPosSidebarActiveState();
       if (domSection === 'reports') setReportTabStylesOnly(reportTab || 'trx');
+      applyPosRbacUI();
 
       const titles = {
         dashboard: ['Dashboard Piutang & Keuangan', 'Ringkasan piutang siswa, penerimaan kas, dan kolektibilitas yayasan'],
@@ -4400,6 +4507,7 @@
     }
 
     async function submitPosPayment() {
+      if (!submitPosPaymentPermGuard_()) return;
       const st = findPosStudentById(selectedPosStudentId);
       if (!st) { alert('Pilih siswa terlebih dahulu.'); return; }
       const items = Object.keys(posAllocations)
@@ -5535,7 +5643,20 @@
       }
     }
 
+    function submitPosPaymentPermGuard_() {
+      const key = posKasirMode === 'SPMB' ? 'pos_spmb:kasir' : 'pos';
+      if (!hasPosPerm(key, 'c')) {
+        alert('Akun Anda tidak memiliki hak Create/Proses pembayaran pada menu ini.');
+        return false;
+      }
+      return true;
+    }
+
     async function submitRecQuickPayment() {
+      if (!hasPosPerm('receivables:unpaid', 'c')) {
+        alert('Akun Anda tidak memiliki hak memproses pembayaran di Kartu Piutang.');
+        return;
+      }
       const st = findPosStudentById(recSelectedStudentId);
       if (!st) { alert('Data siswa tidak ditemukan.'); return; }
       const items = Object.keys(recQuickPayAlloc)
@@ -5788,7 +5909,7 @@
                   <i data-lucide="printer" class="w-3 h-3"></i>
                   <span>Struk</span>
                 </button>
-                ${!isVoid ? `
+                ${!isVoid && hasPosPerm('receivables:history', 'c') ? `
                   <button type="button" onclick="sendReceiptWhatsApp('${escHtml(t.ID_Transaksi)}')" class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white font-bold text-[10px] flex items-center gap-1">
                     <i data-lucide="message-circle" class="w-3 h-3"></i>
                     <span>Kirim WA</span>
@@ -5953,7 +6074,7 @@
                               <div class="inline-flex items-center gap-1">
                                 <input type="number" min="0" max="${i.Sisa_Piutang}" value="${curAlloc || ''}" oninput="updateRecQuickBillAmount('${escHtml(i.ID_Tagihan)}', this.value, ${i.Sisa_Piutang})" placeholder="0" class="w-24 border border-slate-300 rounded-lg px-2 py-1 text-right font-bold text-[11px] bg-white">
                                 <button type="button" onclick="setRecQuickBillFull('${escHtml(i.ID_Tagihan)}', ${i.Sisa_Piutang})" class="px-2 py-1 rounded-lg font-bold text-[10px] ${curAlloc >= i.Sisa_Piutang ? 'bg-slate-200 text-slate-800' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}">${curAlloc >= i.Sisa_Piutang ? 'Batal' : 'Lunas'}</button>
-                                ${i.Total_Dibayar === 0 ? `<button type="button" onclick="deleteInvoiceUI('${escHtml(i.ID_Tagihan)}')" title="Hapus tagihan" class="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">&times;</button>` : ''}
+                                ${hasPosPerm('receivables:unpaid', 'd') && i.Total_Dibayar === 0 ? `<button type="button" onclick="deleteInvoiceUI('${escHtml(i.ID_Tagihan)}')" title="Hapus tagihan" class="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">&times;</button>` : ''}
                               </div>
                             </td>
                           </tr>
@@ -5970,7 +6091,11 @@
 
       setRecQuickPaymentMethod(recQuickPayMethod);
       renderRecQuickCartOnly();
-      switchRecDetailSubTab(recDetailSubTab);
+      const availRecSub = (recDetailSubTab === 'HISTORY' && hasPosPerm('receivables:history', 'r'))
+        ? 'HISTORY'
+        : (hasPosPerm('receivables:unpaid', 'r') ? 'UNPAID' : (hasPosPerm('receivables:history', 'r') ? 'HISTORY' : 'UNPAID'));
+      switchRecDetailSubTab(availRecSub);
+      applyPosRbacUI();
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
@@ -7432,6 +7557,7 @@
     }
 
     async function deleteInvoiceUI(idTagihan) {
+      if (!hasPosPerm('receivables:unpaid', 'd')) { alert('Akun Anda tidak memiliki hak Hapus tagihan.'); return; }
       if (!confirm('Hapus tagihan ini?')) return;
       try {
         await callPosApi('deleteInvoiceRecord', [idTagihan]);
@@ -7495,6 +7621,7 @@
 
     async function submitClearInvoicesBatch(e) {
       e.preventDefault();
+      if (!hasPosPerm('receivables:unpaid', 'd')) { alert('Akun Anda tidak memiliki hak Clear Piutang.'); return; }
       const payload = {
         tahunAjaran: document.getElementById('clrTa').value,
         unitSekolah: document.getElementById('clrUnit').value,
@@ -7726,6 +7853,7 @@
 
     async function runGenerateExecute() {
       if (!lastGenPreviewPayload) return;
+      if (!hasPosPerm('generate', 'c') && !hasPosPerm('generate', 'u')) { alert('Akun Anda tidak memiliki hak Generate/Update Tagihan.'); return; }
       if (!confirm('Terapkan pembuatan / pembaruan tagihan belum bayar sesuai preview ke Google Sheet?')) return;
       const btn = document.getElementById('btnExecGen');
       setGenerateLoadingState(
@@ -7989,8 +8117,8 @@
             <td class="py-2 px-3 text-right font-extrabold text-emerald-800">${pot}</td>
             <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.Status_Aktif === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${escHtml(d.Status_Aktif)}</span></td>
             <td class="py-2 px-3 text-center whitespace-nowrap">
-              <button type="button" onclick="openDiskonModal('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>
-              <button type="button" onclick="deleteDiskonUI('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>
+              ${hasPosPerm('schemes:diskon', 'u') ? `<button type="button" onclick="openDiskonModal('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>` : ''}
+              ${hasPosPerm('schemes:diskon', 'd') ? `<button type="button" onclick="deleteDiskonUI('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
             </td>
           </tr>
         `;
@@ -8042,6 +8170,7 @@
     }
 
     async function saveHargaDasarSeragamUI() {
+      if (!hasPosPerm('schemes:dasar_seragam', 'u')) { alert('Akun Anda tidak memiliki hak Ubah Harga Dasar Seragam.'); return; }
       const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
       const rows = seragamDasarMeta.map(m => ({
         unit: m.unit,
@@ -8088,6 +8217,7 @@
     }
 
     async function saveMatrixSchemesUI() {
+      if (!hasPosPerm('schemes:tarif', 'u') && !hasPosPerm('schemes:tarif', 'c')) { alert('Akun Anda tidak memiliki hak Simpan Matriks Biaya.'); return; }
       const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
       const rows = matrixRowMeta.map(m => {
         const values = {};
@@ -8355,6 +8485,8 @@
     }
 
     function openDiskonModal(idAturan) {
+      if (idAturan && !hasPosPerm('schemes:diskon', 'u')) { alert('Akun Anda tidak memiliki hak Edit Aturan Diskon.'); return; }
+      if (!idAturan && !hasPosPerm('schemes:diskon', 'c')) { alert('Akun Anda tidak memiliki hak Tambah Aturan Diskon.'); return; }
       const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
       const units = ['Semua Unit'].concat(getUnitNamesList());
       document.getElementById('diskonUnit').innerHTML = units.map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
@@ -8825,6 +8957,7 @@
     }
 
     async function deleteDiskonUI(id) {
+      if (!hasPosPerm('schemes:diskon', 'd')) { alert('Akun Anda tidak memiliki hak Hapus Aturan Diskon.'); return; }
       if (!confirm('Hapus aturan diskon ini?')) return;
       try {
         await callPosApi('deleteAturanDiskon', [id]);
@@ -9008,8 +9141,8 @@
             <td class="py-2 px-3 text-slate-600 max-w-[200px] truncate" title="${escHtml(n.Catatan || '')}">${escHtml(n.Catatan || '-')}</td>
             <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${n.Status_Aktif === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${escHtml(n.Status_Aktif || 'Aktif')}</span></td>
             <td class="py-2 px-3 text-center whitespace-nowrap">
-              <button type="button" onclick="openNegosiasiYatimModal('${escHtml(n.ID_Negosiasi)}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>
-              <button type="button" onclick="deleteNegosiasiUI('${escHtml(n.ID_Negosiasi)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>
+              ${hasPosPerm('negotiations', 'u') ? `<button type="button" onclick="openNegosiasiYatimModal('${escHtml(n.ID_Negosiasi)}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>` : ''}
+              ${hasPosPerm('negotiations', 'd') ? `<button type="button" onclick="deleteNegosiasiUI('${escHtml(n.ID_Negosiasi)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
             </td>
           </tr>
         `;
@@ -9262,6 +9395,8 @@
     }
 
     function openNegosiasiYatimModal(idNegosiasi) {
+      if (idNegosiasi && !hasPosPerm('negotiations', 'u')) { alert('Akun Anda tidak memiliki hak Edit Negosiasi.'); return; }
+      if (!idNegosiasi && !hasPosPerm('negotiations', 'c')) { alert('Akun Anda tidak memiliki hak Tambah Negosiasi.'); return; }
       const globalTa = document.getElementById('globalTaFilter')?.value || 'ALL';
       const ta = (globalTa && globalTa !== 'ALL') ? globalTa : (posState.activeTA || '2026/2027');
       const hit = idNegosiasi ? (posState.negotiations || []).find(n => n.ID_Negosiasi === idNegosiasi) : null;
@@ -9383,6 +9518,7 @@
     }
 
     async function deleteNegosiasiUI(idNegosiasi) {
+      if (!hasPosPerm('negotiations', 'd')) { alert('Akun Anda tidak memiliki hak Hapus Negosiasi.'); return; }
       if (!confirm('Hapus kesepakatan negosiasi ini dan hitung ulang tagihan Belum Bayar siswa terkait?')) return;
       try {
         await callPosApi('deleteNegosiasiYatim', [idNegosiasi, true]);
@@ -9429,6 +9565,7 @@
     }
 
     async function deleteSchemeTaUI() {
+      if (!hasPosPerm('schemes:tarif', 'd')) { alert('Akun Anda tidak memiliki hak Hapus paket Skema TA.'); return; }
       const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
       if (!ta) { alert('Pilih Tahun Ajaran terlebih dahulu.'); return; }
       const colCnt = (posState.schemeColumns || []).filter(c => c.Tahun_Ajaran === ta).length;
@@ -9581,8 +9718,8 @@
             <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${t.Status_Transaksi === 'Void' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">${escHtml(t.Status_Transaksi)}</span></td>
             <td class="py-2 px-3 text-center whitespace-nowrap">
               <button type="button" onclick="openReceiptModalByTrxId('${escHtml(t.ID_Transaksi)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-[10px]">Kwitansi</button>
-              ${t.Status_Transaksi !== 'Void' && posState.user?.Role === 'ADMIN_KEUANGAN' ? `<button type="button" onclick="voidTrxUI('${escHtml(t.ID_Transaksi)}')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px]">Void</button>` : ''}
-              ${posState.user?.Role === 'ADMIN_KEUANGAN' ? `<button type="button" onclick="deleteTrxUI('${escHtml(t.ID_Transaksi)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
+              ${t.Status_Transaksi !== 'Void' && hasPosPerm('reports:trx', 'u') ? `<button type="button" onclick="voidTrxUI('${escHtml(t.ID_Transaksi)}')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px]">Void</button>` : ''}
+              ${hasPosPerm('reports:trx', 'd') ? `<button type="button" onclick="deleteTrxUI('${escHtml(t.ID_Transaksi)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
             </td>
           </tr>
         `).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada transaksi.</td></tr>`;
@@ -9641,6 +9778,7 @@
     }
 
     async function voidTrxUI(idTrx) {
+      if (!hasPosPerm('reports:trx', 'u')) { alert('Akun Anda tidak memiliki hak membatalkan (Void) transaksi.'); return; }
       const reason = prompt('Alasan pembatalan (Void) transaksi ini:');
       if (reason === null) return;
       try {
@@ -9657,6 +9795,7 @@
     }
 
     async function deleteTrxUI(idTrx) {
+      if (!hasPosPerm('reports:trx', 'd')) { alert('Akun Anda tidak memiliki hak menghapus transaksi permanen.'); return; }
       if (!confirm('Hapus permanen transaksi ini? (Saldo tagihan terkait otomatis dikembalikan menjadi belum terbayar).')) return;
       try {
         const actor = posState.user?.Nama_Lengkap || posState.user?.Username || 'Admin POS';
@@ -9796,6 +9935,7 @@
     }
 
     async function saveWaTemplatesUI() {
+      if (!hasPosPerm('wa_templates', 'u')) { alert('Akun Anda tidak memiliki hak Ubah Template WA.'); return; }
       const btn = document.getElementById('btnSaveWaTemplates');
       const oldHtml = btn ? btn.innerHTML : '';
       if (btn) {
@@ -9820,6 +9960,389 @@
       }
     }
 
+    /* ================= RBAC MATRIKS ROLE & HAK AKSES (CRUD PER MENU/SUBMENU/TAB) ================= */
+
+    const POS_PERM_NODES = [
+      { key: 'dashboard', label: 'Dashboard Piutang', group: 'Side Menu', ops: 'R' },
+      { key: 'pos', label: 'POS Kasir Pembayaran', group: 'Side Menu', ops: 'CR' },
+      { key: 'pos_spmb:dash', label: 'POS SPMB • Dashboard Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
+      { key: 'pos_spmb:kasir', label: 'POS SPMB • Kasir Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
+      { key: 'receivables:unpaid', label: 'Kartu Piutang • Tab Sisa Tagihan & Bayar', group: 'Side & Tab Menu', parent: 'receivables', ops: 'CRUD' },
+      { key: 'receivables:history', label: 'Kartu Piutang • Tab Riwayat & WA Struk', group: 'Tab Menu', parent: 'receivables', ops: 'CR' },
+      { key: 'generate', label: 'Generate Tagihan', group: 'Side Menu', ops: 'CRU' },
+      { key: 'schemes:tarif', label: 'Master Skema • Harga Skema Biaya (Salin/Hapus TA)', group: 'Sub-Side Menu', parent: 'schemes', ops: 'CRUD' },
+      { key: 'schemes:dasar_seragam', label: 'Master Skema • Harga Dasar Seragam', group: 'Sub-Side Menu', parent: 'schemes', ops: 'RU' },
+      { key: 'schemes:diskon', label: 'Master Skema • Aturan Diskon & Saudara/Alumni', group: 'Sub-Side Menu', parent: 'schemes', ops: 'CRUD' },
+      { key: 'negotiations', label: 'Negosiasi Biaya Siswa', group: 'Side Menu', ops: 'CRUD' },
+      { key: 'reports:trx', label: 'Laporan • Riwayat Transaksi Kasir (Void/Hapus)', group: 'Sub-Side Menu', parent: 'reports', ops: 'RUD' },
+      { key: 'reports:piutang', label: 'Laporan • Rekap Piutang Siswa', group: 'Sub-Side Menu', parent: 'reports', ops: 'R' },
+      { key: 'reports:unit', label: 'Laporan • Ringkasan Unit & Biaya', group: 'Sub-Side Menu', parent: 'reports', ops: 'R' },
+      { key: 'wa_templates', label: 'Template WA', group: 'Side Menu', ops: 'RU' },
+      { key: 'settings:config', label: 'Pengaturan & User • Tab Pengaturan & Koneksi', group: 'Side & Tab Menu', parent: 'settings', ops: 'RU' },
+      { key: 'settings:users', label: 'Pengaturan & User • Tab Manajemen User & Role', group: 'Tab Menu', parent: 'settings', ops: 'CRUD' },
+      { key: 'settings:audit', label: 'Pengaturan & User • Tab Log Audit', group: 'Tab Menu', parent: 'settings', ops: 'R' }
+    ];
+
+    function buildPosPermSet_(overrides) {
+      const out = {};
+      POS_PERM_NODES.forEach(n => {
+        const o = overrides && overrides[n.key];
+        if (o === true) {
+          out[n.key] = { c: n.ops.includes('C'), r: true, u: n.ops.includes('U'), d: n.ops.includes('D') };
+        } else if (o && typeof o === 'object') {
+          out[n.key] = { c: !!o.c, r: !!o.r, u: !!o.u, d: !!o.d };
+        } else {
+          out[n.key] = { c: false, r: false, u: false, d: false };
+        }
+      });
+      return out;
+    }
+
+    function getDefaultPosRoleRegistry_() {
+      return [
+        {
+          id: 'ADMIN_KEUANGAN',
+          nama: 'Admin Keuangan (Full Akses)',
+          locked: true,
+          perms: buildPosPermSet_(POS_PERM_NODES.reduce((m, n) => { m[n.key] = true; return m; }, {}))
+        },
+        {
+          id: 'SUPERVISOR_KEUANGAN',
+          nama: 'Kabag / Supervisor Keuangan',
+          locked: false,
+          perms: buildPosPermSet_({
+            dashboard: true, pos: true, 'pos_spmb:dash': true, 'pos_spmb:kasir': true,
+            'receivables:unpaid': { c: true, r: true, u: true, d: false }, 'receivables:history': true,
+            generate: true, 'schemes:tarif': true, 'schemes:dasar_seragam': true, 'schemes:diskon': true,
+            negotiations: true, 'reports:trx': { c: false, r: true, u: true, d: false },
+            'reports:piutang': true, 'reports:unit': true, wa_templates: true,
+            'settings:config': { r: true }, 'settings:users': { r: true }, 'settings:audit': { r: true }
+          })
+        },
+        {
+          id: 'KASIR_UNIT',
+          nama: 'Kasir Loket / Unit',
+          locked: false,
+          perms: buildPosPermSet_({
+            dashboard: { r: true },
+            pos: { c: true, r: true, u: false, d: false },
+            'pos_spmb:dash': { r: true, c: false },
+            'pos_spmb:kasir': { c: true, r: true },
+            'receivables:unpaid': { c: true, r: true, u: false, d: false },
+            'receivables:history': { c: true, r: true },
+            'reports:trx': { r: true, u: false, d: false },
+            'reports:piutang': { r: true },
+            'reports:unit': { r: true },
+            wa_templates: { r: true, u: false }
+          })
+        },
+        {
+          id: 'VIEWER_PIMPINAN',
+          nama: 'Pimpinan / Kepala Unit (Read-Only)',
+          locked: false,
+          perms: buildPosPermSet_({
+            dashboard: { r: true },
+            'pos_spmb:dash': { r: true },
+            'receivables:unpaid': { r: true },
+            'receivables:history': { r: true },
+            'reports:trx': { r: true },
+            'reports:piutang': { r: true },
+            'reports:unit': { r: true }
+          })
+        }
+      ];
+    }
+
+    let posRoleRegistryDraft = null;
+    let activePosRoleEditId = 'KASIR_UNIT';
+    let settingsSubTab = 'config';
+
+    function getPosRoleRegistry() {
+      const defaults = getDefaultPosRoleRegistry_();
+      const raw = String(posState.settings?.ROLE_PERMISSIONS_JSON || '').trim();
+      if (!raw) return defaults;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.length) return defaults;
+        const merged = [];
+        const seen = new Set();
+        defaults.forEach(def => {
+          const hit = parsed.find(x => String(x.id || '').toUpperCase() === def.id);
+          merged.push({
+            id: def.id,
+            nama: (hit && hit.nama) || def.nama,
+            locked: !!def.locked,
+            perms: def.locked ? def.perms : buildPosPermSet_(hit ? hit.perms : def.perms)
+          });
+          seen.add(def.id);
+        });
+        parsed.forEach(x => {
+          const rid = String(x.id || '').trim().toUpperCase().replace(/\s+/g, '_');
+          if (!rid || seen.has(rid)) return;
+          seen.add(rid);
+          merged.push({ id: rid, nama: String(x.nama || rid).trim(), locked: false, perms: buildPosPermSet_(x.perms || {}) });
+        });
+        return merged;
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function getPosUserAllowedUnitScope_() {
+      const ua = String(posState.user?.Unit_Akses || 'Semua Unit').trim();
+      if (!ua || ua.toLowerCase() === 'semua unit' || ua.toUpperCase() === 'ALL') return '';
+      return ua;
+    }
+
+    function getPosUserUnitScope() {
+      return getPosUserAllowedUnitScope_();
+    }
+
+    function hasPosPerm(permKey, op) {
+      const roleId = String(posState.user?.Role || '').trim().toUpperCase();
+      if (!roleId) return true;
+      if (roleId === 'ADMIN_KEUANGAN') return true;
+      const roles = getPosRoleRegistry();
+      const roleObj = roles.find(r => r.id === roleId);
+      if (!roleObj) {
+        const fallback = roles.find(r => r.id === 'KASIR_UNIT');
+        const p = fallback && fallback.perms && fallback.perms[permKey];
+        return !!(p && p[op || 'r']);
+      }
+      const p = roleObj.perms && roleObj.perms[permKey];
+      return !!(p && p[op || 'r']);
+    }
+
+    function canAccessPosNavGroup(navKey) {
+      if (navKey === 'pos_spmb') return hasPosPerm('pos_spmb:dash', 'r') || hasPosPerm('pos_spmb:kasir', 'r');
+      if (navKey === 'receivables') return hasPosPerm('receivables:unpaid', 'r') || hasPosPerm('receivables:history', 'r');
+      if (navKey === 'schemes') return hasPosPerm('schemes:tarif', 'r') || hasPosPerm('schemes:dasar_seragam', 'r') || hasPosPerm('schemes:diskon', 'r');
+      if (navKey === 'reports') return hasPosPerm('reports:trx', 'r') || hasPosPerm('reports:piutang', 'r') || hasPosPerm('reports:unit', 'r');
+      if (navKey === 'settings') return hasPosPerm('settings:config', 'r') || hasPosPerm('settings:users', 'r') || hasPosPerm('settings:audit', 'r');
+      return hasPosPerm(navKey, 'r');
+    }
+
+    function getFirstPermittedPosView() {
+      const order = ['dashboard', 'pos', 'pos_spmb', 'receivables', 'generate', 'schemes', 'negotiations', 'reports', 'wa_templates', 'settings'];
+      return order.find(k => canAccessPosNavGroup(k)) || 'dashboard';
+    }
+
+    function applyPosRbacUI() {
+      document.querySelectorAll('.nav-btn[data-nav]').forEach(btn => {
+        const nav = btn.getAttribute('data-nav');
+        const ok = canAccessPosNavGroup(nav);
+        btn.classList.toggle('hidden', !ok);
+        const subWrap = document.getElementById('posSub-' + nav);
+        if (subWrap && !ok) subWrap.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.subnav-btn[data-sub]').forEach(btn => {
+        const subKey = btn.getAttribute('data-sub');
+        btn.classList.toggle('hidden', !hasPosPerm(subKey, 'r'));
+      });
+
+      // POS Kasir & SPMB
+      const canCurPay = posKasirMode === 'SPMB' ? hasPosPerm('pos_spmb:kasir', 'c') : hasPosPerm('pos', 'c');
+      document.getElementById('btnProcessPosPay')?.classList.toggle('hidden', !canCurPay);
+      document.getElementById('btnSpmbTabDash')?.classList.toggle('hidden', !hasPosPerm('pos_spmb:dash', 'r'));
+      document.getElementById('btnSpmbTabKasir')?.classList.toggle('hidden', !hasPosPerm('pos_spmb:kasir', 'r'));
+      document.querySelector('#view-pos button[onclick*="openManualInvoiceModalForSelected"]')?.classList.toggle('hidden', !canCurPay);
+      document.querySelector('#view-pos button[onclick*="openBulkPaymentModal"]')?.classList.toggle('hidden', !hasPosPerm('pos', 'c'));
+
+      // Kartu Piutang Siswa + 2 Tab
+      document.getElementById('recDetailTabBtnUnpaid')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'r'));
+      document.getElementById('recDetailTabBtnHistory')?.classList.toggle('hidden', !hasPosPerm('receivables:history', 'r'));
+      document.getElementById('btnRecQuickPaySubmit')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'c'));
+      document.getElementById('btnRecStartWaQueue')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'c'));
+      document.querySelector('#view-receivables button[onclick*="openBulkPaymentModal"]')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'c'));
+      document.querySelector('#view-receivables button[onclick*="openOpeningBalanceModal()"]')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'c'));
+      document.querySelector('#view-receivables button[onclick*="openClearInvoicesModal"]')?.classList.toggle('hidden', !hasPosPerm('receivables:unpaid', 'd'));
+
+      // Generate Tagihan
+      const canGen = hasPosPerm('generate', 'c') || hasPosPerm('generate', 'u');
+      document.getElementById('btnExecGen')?.classList.toggle('disabled', !canGen);
+      if (document.getElementById('btnExecGen')) document.getElementById('btnExecGen').disabled = !canGen;
+
+      // Master Skema & Diskon
+      document.querySelector('#view-schemes button[onclick*="openCopySchemeModal"]')?.classList.toggle('hidden', !hasPosPerm('schemes:tarif', 'c'));
+      document.getElementById('btnDeleteSchemeTa')?.classList.toggle('hidden', !hasPosPerm('schemes:tarif', 'd'));
+      if (schemeSubTab === 'tarif') {
+        document.getElementById('btnAddKolomSkema')?.classList.toggle('hidden', !hasPosPerm('schemes:tarif', 'c'));
+        document.getElementById('btnSaveMatrixSchemes')?.classList.toggle('hidden', !hasPosPerm('schemes:tarif', 'u'));
+      } else if (schemeSubTab === 'dasar_seragam') {
+        document.getElementById('btnSaveSeragamDasar')?.classList.toggle('hidden', !hasPosPerm('schemes:dasar_seragam', 'u'));
+      } else if (schemeSubTab === 'diskon') {
+        document.getElementById('btnAddAturanDiskon')?.classList.toggle('hidden', !hasPosPerm('schemes:diskon', 'c'));
+      }
+
+      // Negosiasi
+      document.querySelector('#view-negotiations button[onclick*="openNegosiasiYatimModal"]')?.classList.toggle('hidden', !hasPosPerm('negotiations', 'c'));
+
+      // Template WA
+      document.getElementById('btnSaveWaTemplates')?.classList.toggle('hidden', !hasPosPerm('wa_templates', 'u'));
+
+      // Settings Tabs & Buttons
+      document.getElementById('setTabBtnConfig')?.classList.toggle('hidden', !hasPosPerm('settings:config', 'r'));
+      document.getElementById('setTabBtnUsers')?.classList.toggle('hidden', !hasPosPerm('settings:users', 'r'));
+      document.getElementById('setTabBtnAudit')?.classList.toggle('hidden', !hasPosPerm('settings:audit', 'r'));
+      document.getElementById('btnSavePosSettings')?.classList.toggle('hidden', !hasPosPerm('settings:config', 'u'));
+      document.getElementById('btnAddPosUser')?.classList.toggle('hidden', !hasPosPerm('settings:users', 'c'));
+      document.getElementById('btnAddPosRole')?.classList.toggle('hidden', !hasPosPerm('settings:users', 'c'));
+      document.getElementById('btnSavePosRoleMatrix')?.classList.toggle('hidden', !hasPosPerm('settings:users', 'u'));
+    }
+
+    function switchPosSettingsTab(tab) {
+      const candidates = ['config', 'users', 'audit'];
+      const permMap = { config: 'settings:config', users: 'settings:users', audit: 'settings:audit' };
+      let target = candidates.includes(tab) ? tab : 'config';
+      if (!hasPosPerm(permMap[target], 'r')) {
+        target = candidates.find(t => hasPosPerm(permMap[t], 'r')) || 'config';
+      }
+      settingsSubTab = target;
+      const onCls = 'px-3.5 py-2 rounded-xl bg-emerald-700 text-white transition shadow-sm';
+      const offCls = 'px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      document.getElementById('setTabBtnConfig').className = target === 'config' ? onCls : offCls;
+      document.getElementById('setTabBtnUsers').className = target === 'users' ? onCls : offCls;
+      document.getElementById('setTabBtnAudit').className = target === 'audit' ? onCls : offCls;
+      document.getElementById('setPaneConfig')?.classList.toggle('hidden', target !== 'config');
+      document.getElementById('setPaneUsers')?.classList.toggle('hidden', target !== 'users');
+      document.getElementById('setPaneAudit')?.classList.toggle('hidden', target !== 'audit');
+      applyPosRbacUI();
+    }
+
+    function renderPosRoleMatrixSection() {
+      if (!posRoleRegistryDraft) posRoleRegistryDraft = getPosRoleRegistry();
+      if (!posRoleRegistryDraft.some(r => r.id === activePosRoleEditId)) {
+        activePosRoleEditId = posRoleRegistryDraft[0]?.id || 'ADMIN_KEUANGAN';
+      }
+      const tabsEl = document.getElementById('posRoleTabsContainer');
+      const bodyEl = document.getElementById('posRoleMatrixBody');
+      if (!tabsEl || !bodyEl) return;
+
+      tabsEl.innerHTML = posRoleRegistryDraft.map(r => {
+        const active = r.id === activePosRoleEditId;
+        return `<button type="button" onclick="selectPosRoleMatrixTab('${escHtml(r.id)}')" class="px-3 py-1.5 rounded-xl font-bold text-[11px] transition ${active ? 'bg-emerald-950 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${escHtml(r.nama)}${r.locked ? ' 🔒' : ''}</button>`;
+      }).join('');
+
+      const curRole = posRoleRegistryDraft.find(r => r.id === activePosRoleEditId) || posRoleRegistryDraft[0];
+      const isLocked = !!curRole?.locked || !hasPosPerm('settings:users', 'u');
+      const isDefaultCore = ['ADMIN_KEUANGAN', 'SUPERVISOR_KEUANGAN', 'KASIR_UNIT', 'VIEWER_PIMPINAN'].includes(curRole?.id);
+      document.getElementById('btnDeletePosRole')?.classList.toggle('hidden', isDefaultCore || !hasPosPerm('settings:users', 'd'));
+      document.getElementById('posRoleQuickToggles')?.classList.toggle('hidden', isLocked);
+
+      bodyEl.innerHTML = POS_PERM_NODES.map(node => {
+        const p = (curRole.perms && curRole.perms[node.key]) || { c: false, r: false, u: false, d: false };
+        const cell = (op, label) => {
+          const supported = node.ops.includes(label);
+          if (!supported) return `<td class="py-2 px-2 text-center text-slate-300 text-[10px]">&mdash;</td>`;
+          return `
+            <td class="py-2 px-2 text-center">
+              <input type="checkbox" ${p[op] ? 'checked' : ''} ${isLocked ? 'disabled' : ''} onchange="togglePosRolePermCell('${escHtml(node.key)}', '${op}', this.checked)" class="w-4 h-4 rounded border-slate-300 accent-emerald-700 ${isLocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}">
+            </td>
+          `;
+        };
+        const grpCls = node.group === 'Side Menu'
+          ? 'bg-emerald-100 text-emerald-900'
+          : (node.group === 'Tab Menu' ? 'bg-amber-100 text-amber-900' : 'bg-sky-100 text-sky-900');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-slate-800">${escHtml(node.label)}</td>
+            <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${grpCls}">${escHtml(node.group)}</span></td>
+            ${cell('c', 'C')}
+            ${cell('r', 'R')}
+            ${cell('u', 'U')}
+            ${cell('d', 'D')}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selectPosRoleMatrixTab(roleId) {
+      activePosRoleEditId = roleId;
+      renderPosRoleMatrixSection();
+    }
+
+    function togglePosRolePermCell(permKey, op, checked) {
+      if (!posRoleRegistryDraft) posRoleRegistryDraft = getPosRoleRegistry();
+      const roleObj = posRoleRegistryDraft.find(r => r.id === activePosRoleEditId);
+      if (!roleObj || roleObj.locked) return;
+      if (!roleObj.perms[permKey]) roleObj.perms[permKey] = { c: false, r: false, u: false, d: false };
+      roleObj.perms[permKey][op] = !!checked;
+      if ((op === 'c' || op === 'u' || op === 'd') && checked) {
+        roleObj.perms[permKey].r = true;
+        renderPosRoleMatrixSection();
+      } else if (op === 'r' && !checked) {
+        roleObj.perms[permKey].c = false;
+        roleObj.perms[permKey].u = false;
+        roleObj.perms[permKey].d = false;
+        renderPosRoleMatrixSection();
+      }
+    }
+
+    function quickTogglePosRolePerms(mode) {
+      if (!posRoleRegistryDraft) posRoleRegistryDraft = getPosRoleRegistry();
+      const roleObj = posRoleRegistryDraft.find(r => r.id === activePosRoleEditId);
+      if (!roleObj || roleObj.locked) return;
+      POS_PERM_NODES.forEach(n => {
+        if (mode === 'READ_ONLY') roleObj.perms[n.key] = { c: false, r: true, u: false, d: false };
+        else if (mode === 'ALL_CRUD') roleObj.perms[n.key] = { c: n.ops.includes('C'), r: true, u: n.ops.includes('U'), d: n.ops.includes('D') };
+        else roleObj.perms[n.key] = { c: false, r: false, u: false, d: false };
+      });
+      renderPosRoleMatrixSection();
+    }
+
+    function createNewPosRoleUI() {
+      if (!hasPosPerm('settings:users', 'c')) { alert('Akun Anda tidak memiliki hak menambah Role.'); return; }
+      const rawName = prompt('Masukkan nama Role baru (contoh: ADMIN_SPMB atau STAF_TAGIHAN):');
+      if (!rawName || !rawName.trim()) return;
+      const cleanId = rawName.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+      if (!cleanId) return;
+      if (!posRoleRegistryDraft) posRoleRegistryDraft = getPosRoleRegistry();
+      if (posRoleRegistryDraft.some(r => r.id === cleanId)) {
+        alert('Role dengan kode ' + cleanId + ' sudah ada.');
+        return;
+      }
+      posRoleRegistryDraft.push({
+        id: cleanId,
+        nama: rawName.trim(),
+        locked: false,
+        perms: buildPosPermSet_({ dashboard: { r: true } })
+      });
+      activePosRoleEditId = cleanId;
+      renderPosRoleMatrixSection();
+    }
+
+    function deleteSelectedPosRoleUI() {
+      if (!hasPosPerm('settings:users', 'd')) return;
+      if (!posRoleRegistryDraft) return;
+      if (['ADMIN_KEUANGAN', 'SUPERVISOR_KEUANGAN', 'KASIR_UNIT', 'VIEWER_PIMPINAN'].includes(activePosRoleEditId)) return;
+      if (!confirm(`Hapus role custom "${activePosRoleEditId}"?`)) return;
+      posRoleRegistryDraft = posRoleRegistryDraft.filter(r => r.id !== activePosRoleEditId);
+      activePosRoleEditId = 'KASIR_UNIT';
+      renderPosRoleMatrixSection();
+    }
+
+    async function savePosRoleMatrixUI() {
+      if (!hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak menyimpan Matriks Hak Akses.'); return; }
+      if (!posRoleRegistryDraft) posRoleRegistryDraft = getPosRoleRegistry();
+      const btn = document.getElementById('btnSavePosRoleMatrix');
+      const oldTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Menyimpan...'; }
+      try {
+        const jsonStr = JSON.stringify(posRoleRegistryDraft);
+        const res = await callPosApi('updatePosSettings', [{ ROLE_PERMISSIONS_JSON: jsonStr }]);
+        posState.settings = res?.settings || { ...posState.settings, ROLE_PERMISSIONS_JSON: jsonStr };
+        posRoleRegistryDraft = getPosRoleRegistry();
+        applyPosRbacUI();
+        renderSettingsView();
+        alert('Matriks Role & Hak Akses berhasil disimpan dan langsung aktif.');
+      } catch (err) {
+        alert(err.message || err);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = oldTxt || 'Simpan Matriks Hak Akses'; }
+      }
+    }
+
     /* ================= VIEW 7: PENGATURAN & USER ================= */
 
     function renderSettingsView() {
@@ -9839,22 +10362,28 @@
         link.classList.remove('hidden');
       }
 
+      const canEditUser = hasPosPerm('settings:users', 'u');
+      const canDelUser = hasPosPerm('settings:users', 'd');
       const posUsers = posState.users || [];
       const pagePosUsers = applyPosTablePagination('posUsers', posUsers, { tbodyId: 'posUsersTableBody', filterKey: String(posUsers.length), rerender: renderSettingsView });
       document.getElementById('posUsersTableBody').innerHTML = pagePosUsers.map(u => `
         <tr class="hover:bg-slate-50">
-          <td class="py-2 px-2 font-bold">${escHtml(u.Username)}</td>
-          <td class="py-2 px-2">${escHtml(u.Nama_Lengkap)}</td>
-          <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${escHtml(u.Role)}</span></td>
-          <td class="py-2 px-2 text-center">${escHtml(u.Status_Aktif)}</td>
-          <td class="py-2 px-2 text-center">
-            <button type="button" onclick="openPosUserModal('${escHtml(u.ID_User)}')" class="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>
-            <button type="button" onclick="deletePosUserUI('${escHtml(u.ID_User)}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>
+          <td class="py-2 px-3 font-bold">${escHtml(u.Username)}</td>
+          <td class="py-2 px-3">${escHtml(u.Nama_Lengkap)}</td>
+          <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${escHtml(u.Role)}</span></td>
+          <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold text-[10px]">${escHtml(u.Unit_Akses || 'Semua Unit')}</span></td>
+          <td class="py-2 px-3 text-center">${escHtml(u.Status_Aktif)}</td>
+          <td class="py-2 px-3 text-center whitespace-nowrap">
+            ${canEditUser ? `<button type="button" onclick="openPosUserModal('${escHtml(u.ID_User)}')" class="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>` : ''}
+            ${canDelUser ? `<button type="button" onclick="deletePosUserUI('${escHtml(u.ID_User)}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
           </td>
         </tr>
       `).join('');
 
+      posRoleRegistryDraft = getPosRoleRegistry();
+      renderPosRoleMatrixSection();
       renderPosAuditLogTable();
+      switchPosSettingsTab(settingsSubTab);
     }
 
     function renderPosAuditLogTable() {
@@ -9882,6 +10411,7 @@
     }
 
     async function savePosSettingsUI() {
+      if (!hasPosPerm('settings:config', 'u')) { alert('Akun Anda tidak memiliki hak Simpan Pengaturan.'); return; }
       const btn = document.getElementById('btnSavePosSettings');
       const oldText = btn ? btn.innerText : '';
       if (btn) {
@@ -9921,25 +10451,42 @@
     }
 
     function openPosUserModal(idUser) {
+      if (idUser && !hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak Edit User.'); return; }
+      if (!idUser && !hasPosPerm('settings:users', 'c')) { alert('Akun Anda tidak memiliki hak Tambah User.'); return; }
       const u = idUser ? posState.users.find(x => x.ID_User === idUser) : null;
+      const roles = getPosRoleRegistry();
+      const roleSel = document.getElementById('posUsrRole');
+      if (roleSel) {
+        roleSel.innerHTML = roles.map(r => `<option value="${escHtml(r.id)}">${escHtml(r.id)} (${escHtml(r.nama)})</option>`).join('');
+        roleSel.value = (u && roles.some(r => r.id === u.Role)) ? u.Role : 'KASIR_UNIT';
+      }
+      const unitSel = document.getElementById('posUsrUnit');
+      if (unitSel) {
+        const units = ['Semua Unit', ...getUnitNamesList()];
+        unitSel.innerHTML = units.map(un => `<option value="${escHtml(un)}">${escHtml(un)}</option>`).join('');
+        unitSel.value = (u && u.Unit_Akses && units.includes(u.Unit_Akses)) ? u.Unit_Akses : 'Semua Unit';
+      }
       document.getElementById('posUsrId').value = u ? u.ID_User : '';
       document.getElementById('posUsrUsername').value = u ? u.Username : '';
       document.getElementById('posUsrNama').value = u ? u.Nama_Lengkap : '';
       document.getElementById('posUsrPassword').value = '';
-      document.getElementById('posUsrRole').value = u ? u.Role : 'KASIR_UNIT';
       document.getElementById('posUsrStatus').value = u ? u.Status_Aktif : 'Aktif';
       openModal('posUserModal');
     }
 
     async function submitPosUserForm(e) {
       e.preventDefault();
+      const idVal = document.getElementById('posUsrId').value;
+      if (idVal && !hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak Edit User.'); return; }
+      if (!idVal && !hasPosPerm('settings:users', 'c')) { alert('Akun Anda tidak memiliki hak Tambah User.'); return; }
       try {
         await callPosApi('savePosUser', [{
-          ID_User: document.getElementById('posUsrId').value,
+          ID_User: idVal,
           Username: document.getElementById('posUsrUsername').value.trim(),
           Nama_Lengkap: document.getElementById('posUsrNama').value.trim(),
           Password: document.getElementById('posUsrPassword').value.trim(),
           Role: document.getElementById('posUsrRole').value,
+          Unit_Akses: document.getElementById('posUsrUnit').value,
           Status_Aktif: document.getElementById('posUsrStatus').value
         }]);
         closeModal('posUserModal');
@@ -9948,6 +10495,7 @@
     }
 
     async function deletePosUserUI(id) {
+      if (!hasPosPerm('settings:users', 'd')) { alert('Akun Anda tidak memiliki hak Hapus User.'); return; }
       if (!confirm('Hapus user ini?')) return;
       try {
         await callPosApi('deletePosUser', [id]);
