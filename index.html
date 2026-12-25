@@ -4946,6 +4946,22 @@
       return true;
     }
 
+    function resolvePosCashierDisplayName(rawKasir) {
+      const k = String(rawKasir || '').trim();
+      if (!k || k === '-') return '-';
+      const kLower = k.toLowerCase();
+      const users = Array.isArray(posState.users) ? posState.users : [];
+      const hit = users.find(u =>
+        String(u.Username || '').trim().toLowerCase() === kLower ||
+        String(u.ID_User || '').trim().toLowerCase() === kLower
+      );
+      if (hit && String(hit.Nama_Lengkap || '').trim()) return String(hit.Nama_Lengkap).trim();
+      if (posState.user && String(posState.user.Username || '').trim().toLowerCase() === kLower && String(posState.user.Nama_Lengkap || '').trim()) {
+        return String(posState.user.Nama_Lengkap).trim();
+      }
+      return k;
+    }
+
     function buildReceiptWhatsAppText(idTrx) {
       const trx = posState.transactions.find(t => t.ID_Transaksi === idTrx);
       if (!trx) return null;
@@ -4974,7 +4990,7 @@
         METODE_BAYAR: metodeFull,
         RINCIAN_BAYAR: itemsLines || '-',
         TOTAL_BAYAR: formatRp(trx.Total_Bayar),
-        KASIR: trx.Kasir || '-',
+        KASIR: resolvePosCashierDisplayName(trx.Kasir),
         INFO_SISA_TAGIHAN: remLine
       });
       return { phone: st?.No_WA_Utama || '', nama: trx.Nama_Siswa, text };
@@ -5390,9 +5406,8 @@
           <span>TOTAL DITERIMA</span>
           <span class="text-emerald-900">${formatRp(trx.Total_Bayar)}</span>
         </div>
-        <div class="flex justify-between text-[10px] text-slate-500 pt-3">
-          <span>Catatan: ${escHtml(trx.Keterangan || '-')}</span>
-          <span>Kasir: <strong>${escHtml(trx.Kasir)}</strong></span>
+        <div class="flex justify-end text-[10px] text-slate-500 pt-3">
+          <span>Kasir: <strong>${escHtml(resolvePosCashierDisplayName(trx.Kasir))}</strong></span>
         </div>
       `;
       openModal('receiptModal');
@@ -5963,7 +5978,7 @@
                   <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${isVoid ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${isVoid ? 'VOID / BATAL' : 'SAH'}</span>
                   <span class="text-[10px] text-slate-500 font-semibold">TA ${escHtml(t.Tahun_Ajaran || '-')}</span>
                 </div>
-                <div class="text-[10px] text-slate-500 mt-0.5">${escHtml(t.Tanggal_Bayar || '-')} &bull; ${escHtml(metodeFull)} &bull; Kasir: ${escHtml(t.Kasir || '-')}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${escHtml(t.Tanggal_Bayar || '-')} &bull; ${escHtml(metodeFull)} &bull; Kasir: ${escHtml(resolvePosCashierDisplayName(t.Kasir))}</div>
                 ${t.Catatan ? `<div class="text-[10px] italic text-slate-500 mt-0.5">Catatan: ${escHtml(t.Catatan)}</div>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
