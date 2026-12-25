@@ -527,8 +527,14 @@
         <section id="view-receivables" class="hidden space-y-3">
           <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5 text-xs">
             <div class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 flex-1 min-w-0 text-[11px]">
+              <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0 text-[11px]">
                 <input id="recSearchInput" type="text" oninput="resetRecPageAndRender()" placeholder="Cari NIS, Nama, Kode..." class="w-full sm:w-44 lg:w-52 border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+                <select id="recUnitFilter" onchange="onRecUnitFilterChange()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold max-w-[140px]">
+                  <option value="">Semua Unit</option>
+                </select>
+                <select id="recKelasFilter" onchange="resetRecPageAndRender()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold max-w-[130px]">
+                  <option value="">Semua Kelas</option>
+                </select>
                 <select id="recKatFilter" onchange="resetRecPageAndRender()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-semibold max-w-[145px]">
                   <option value="">Semua Jenis Biaya</option>
                   <option value="SALDO_AWAL">Saldo Awal TA Lalu</option>
@@ -2707,6 +2713,7 @@
       }
       populateGenerateClassDropdown();
       populatePosClassFilter();
+      populateRecUnitAndClassFilters();
       populateTransferBanks();
 
       const obUnitSel = document.getElementById('obAlumniUnit');
@@ -2763,7 +2770,55 @@
       recSelectedStudentId = '';
       recQuickPayAlloc = {};
       populatePosClassFilter();
+      populateRecUnitAndClassFilters(true);
       renderCurrentView();
+    }
+
+    function populateRecUnitAndClassFilters(syncWithGlobalUnit) {
+      const unitSel = document.getElementById('recUnitFilter');
+      const kelasSel = document.getElementById('recKelasFilter');
+      const globalUnit = document.getElementById('globalUnitFilter')?.value || 'ALL';
+      const activeUnits = new Set(getUnitNamesList());
+      (posState.invoices || []).forEach(i => { if (i.Unit_Sekolah) activeUnits.add(String(i.Unit_Sekolah).trim()); });
+
+      if (unitSel) {
+        const prevU = unitSel.value;
+        unitSel.innerHTML = `<option value="">Semua Unit</option>` + Array.from(activeUnits).map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
+        if (syncWithGlobalUnit) {
+          unitSel.value = (globalUnit !== 'ALL' && activeUnits.has(globalUnit)) ? globalUnit : '';
+        } else if (prevU && activeUnits.has(prevU)) {
+          unitSel.value = prevU;
+        }
+      }
+
+      if (kelasSel) {
+        const effUnit = (unitSel && unitSel.value) ? unitSel.value : (globalUnit !== 'ALL' ? globalUnit : '');
+        const prevK = kelasSel.value;
+        const kelasSet = new Set();
+        (posState.students || []).forEach(s => {
+          if (effUnit && String(s.Unit_Sekolah || '').trim() !== effUnit) return;
+          if (s.Tingkat_Kelas) kelasSet.add(String(s.Tingkat_Kelas).trim());
+        });
+        (posState.invoices || []).forEach(i => {
+          if (effUnit && String(i.Unit_Sekolah || '').trim() !== effUnit) return;
+          if (i.Tingkat_Kelas) kelasSet.add(String(i.Tingkat_Kelas).trim());
+        });
+        const sortedKelas = Array.from(kelasSet).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+        kelasSel.innerHTML = `<option value="">Semua Kelas</option>` + sortedKelas.map(k => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join('');
+        if (prevK && kelasSet.has(prevK)) kelasSel.value = prevK;
+      }
+    }
+
+    function onRecUnitFilterChange() {
+      const recU = document.getElementById('recUnitFilter')?.value || '';
+      const globalEl = document.getElementById('globalUnitFilter');
+      if (globalEl && globalEl.value !== 'ALL' && recU && globalEl.value !== recU) {
+        globalEl.value = 'ALL';
+      }
+      const kelasEl = document.getElementById('recKelasFilter');
+      if (kelasEl) kelasEl.value = '';
+      populateRecUnitAndClassFilters(false);
+      resetRecPageAndRender();
     }
 
     function resetAllViewFiltersToDefault(preservePosSelection) {
@@ -2797,6 +2852,11 @@
       // View Kartu Piutang
       const recQ = document.getElementById('recSearchInput');
       if (recQ) recQ.value = '';
+      const recU = document.getElementById('recUnitFilter');
+      if (recU) recU.value = '';
+      const recKls = document.getElementById('recKelasFilter');
+      if (recKls) recKls.value = '';
+      populateRecUnitAndClassFilters(false);
       const recK = document.getElementById('recKatFilter');
       if (recK) recK.value = '';
       const recS = document.getElementById('recStatusFilter');
@@ -5214,6 +5274,8 @@
 
     function getReceivablesFiltered() {
       const q = String(document.getElementById('recSearchInput')?.value || '').trim().toLowerCase();
+      const recUnit = document.getElementById('recUnitFilter')?.value || '';
+      const recKelas = document.getElementById('recKelasFilter')?.value || '';
       const kat = document.getElementById('recKatFilter')?.value || '';
       const st = document.getElementById('recStatusFilter')?.value || 'OUTSTANDING';
       const dueScope = document.getElementById('recDueFilter')?.value || 'DUE';
@@ -5221,6 +5283,8 @@
       return getCashierAndReceivableInvoices().filter(i => {
         // Tagihan yang sudah lunas tidak dimuat di Kartu Piutang Siswa
         if (i.Sisa_Piutang <= 0 || i.Status_Tagihan === 'Lunas') return false;
+        if (recUnit && String(i.Unit_Sekolah || '').trim() !== recUnit) return false;
+        if (recKelas && String(i.Tingkat_Kelas || '').trim() !== recKelas) return false;
         const isDue = isInvoiceDueUpToCurrentMonth(i, curYm);
         if (dueScope === 'DUE' && !isDue) return false;
         if (dueScope === 'FUTURE' && isDue) return false;
