@@ -202,9 +202,14 @@
                 <p id="sidebarUserRole" class="text-[10px] text-amber-300 font-semibold truncate">-</p>
               </div>
             </div>
-            <button type="button" onclick="logoutPos()" title="Keluar / Logout" class="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white transition shrink-0">
-              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" id="btnPosChangeOwnPw" onclick="openPosChangePwModal(false)" title="Ganti Password Pribadi" class="p-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400 text-amber-200 hover:text-emerald-950 transition shrink-0">
+                <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="logoutPos()" title="Keluar / Logout" class="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white transition shrink-0">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1840,14 +1845,10 @@
           <label class="block font-bold mb-1">Nama Lengkap</label>
           <input id="posUsrNama" type="text" required class="w-full border rounded-xl px-3 py-2">
         </div>
-        <div>
-          <label class="block font-bold mb-1">Password (kosongkan jika tidak ubah)</label>
-          <input id="posUsrPassword" type="password" class="w-full border rounded-xl px-3 py-2">
-        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
             <label class="block font-bold mb-1">Role</label>
-            <select id="posUsrRole" class="w-full border rounded-xl px-2.5 py-2 bg-white font-semibold">
+            <select id="posUsrRole" onchange="onPosUserRoleChangeInModal()" class="w-full border rounded-xl px-2.5 py-2 bg-white font-semibold">
               <option value="ADMIN_KEUANGAN">ADMIN_KEUANGAN</option>
               <option value="KASIR_UNIT">KASIR_UNIT</option>
             </select>
@@ -1866,10 +1867,65 @@
             <option value="Semua Unit">Semua Unit</option>
           </select>
         </div>
+
+        <div id="posUsrPwAdminWrap" class="hidden">
+          <label class="block font-bold mb-1">Password Akun Admin (kosongkan jika tidak ubah saat edit)</label>
+          <input id="posUsrPassword" type="password" minlength="6" placeholder="Min. 6 karakter (atau kosong = 123456 saat baru)" class="w-full border rounded-xl px-3 py-2">
+        </div>
+        <div id="posUsrPwNonAdminWrap" class="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-2">
+          <div id="posUsrPwNewInfo" class="text-[11px] text-amber-900 font-semibold leading-snug">
+            Password awal akun baru otomatis ditetapkan: <strong>123456</strong>. User wajib menggantinya sendiri melalui menu <strong>Ganti Password</strong> saat login pertama.
+          </div>
+          <div id="posUsrPwEditResetBox" class="hidden flex items-center justify-between gap-2">
+            <div class="text-[11px] text-amber-950 font-semibold leading-snug">Demi keamanan audit, admin tidak mengubah password bebas untuk akun lain. Gunakan Reset ke standar:</div>
+            <button type="button" onclick="resetPosUserPasswordToDefaultUI()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[10px] whitespace-nowrap shrink-0">Reset ke 123456</button>
+          </div>
+        </div>
       </div>
       <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
         <button type="button" onclick="closeModal('posUserModal')" class="px-4 py-2 rounded-xl border font-bold">Batal</button>
         <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold">Simpan User</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL GANTI PASSWORD PRIBADI (+ WAJIB SAAT PASSWORD 123456) -->
+  <div id="posChangePwModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <form onsubmit="submitPosChangePwForm(event)" class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden text-xs">
+      <div class="bg-emerald-950 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-extrabold text-sm flex items-center gap-2">
+          <i data-lucide="key-round" class="w-4 h-4 text-amber-300"></i>
+          <span>Ganti Password Akun POS</span>
+        </h3>
+        <button id="btnClosePosChangePw" type="button" onclick="closeModal('posChangePwModal')" class="text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div id="posChangePwForcedBanner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-[11px] leading-snug">
+          <div class="font-extrabold">Password Standar (123456) Terdeteksi</div>
+          <p class="mt-0.5">Untuk menjaga keamanan audit kasir, Anda hanya dapat mengakses menu <strong>Ganti Password</strong> terlebih dahulu sebelum menu lainnya dibuka.</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
+          Akun aktif: <strong id="posChangePwUserInfo">-</strong>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Password Lama *</label>
+          <input id="posCpOld" type="password" required placeholder="Masukkan password saat ini (standar: 123456)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Password Baru * (Min. 6 karakter, bukan 123456)</label>
+          <input id="posCpNew" type="password" required minlength="6" placeholder="Buat password pribadi baru..." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold mb-1">Ulangi Password Baru *</label>
+          <input id="posCpConfirm" type="password" required minlength="6" placeholder="Ketik ulang password baru..." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex items-center justify-between gap-2">
+        <button id="btnLogoutFromChangePw" type="button" onclick="closeModal('posChangePwModal'); logoutPos();" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Keluar / Ganti Akun</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btnCancelPosChangePw" type="button" onclick="closeModal('posChangePwModal')" class="px-4 py-2 rounded-xl border font-bold">Batal</button>
+          <button id="btnSubmitPosChangePw" type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">Simpan Password Baru</button>
+        </div>
       </div>
     </form>
   </div>
@@ -3034,6 +3090,10 @@
     }
 
     function switchPosSubMenu(groupName, subKey) {
+      if (isPosMustChangePwActive_()) {
+        openPosChangePwModal(true);
+        return;
+      }
       if (groupName === 'pos_spmb') {
         const targetSub = subKey === 'kasir' ? 'kasir' : 'dash';
         const permKey = 'pos_spmb:' + targetSub;
@@ -3104,6 +3164,12 @@
     }
 
     function switchPosView(viewName, opts) {
+      if (isPosMustChangePwActive_()) {
+        document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+        applyPosRbacUI();
+        openPosChangePwModal(true);
+        return;
+      }
       if (!canAccessPosNavGroup(viewName)) {
         const fb = getFirstPermittedPosView();
         if (fb && fb !== viewName) viewName = fb;
@@ -10127,10 +10193,15 @@
       return order.find(k => canAccessPosNavGroup(k)) || 'dashboard';
     }
 
+    function isPosMustChangePwActive_() {
+      return !!(posState.user && posState.user.mustChangePassword);
+    }
+
     function applyPosRbacUI() {
+      const mustPw = isPosMustChangePwActive_();
       document.querySelectorAll('.nav-btn[data-nav]').forEach(btn => {
         const nav = btn.getAttribute('data-nav');
-        const ok = canAccessPosNavGroup(nav);
+        const ok = !mustPw && canAccessPosNavGroup(nav);
         btn.classList.toggle('hidden', !ok);
         const subWrap = document.getElementById('posSub-' + nav);
         if (subWrap && !ok) subWrap.classList.add('hidden');
@@ -10138,8 +10209,15 @@
 
       document.querySelectorAll('.subnav-btn[data-sub]').forEach(btn => {
         const subKey = btn.getAttribute('data-sub');
-        btn.classList.toggle('hidden', !hasPosPerm(subKey, 'r'));
+        btn.classList.toggle('hidden', mustPw || !hasPosPerm(subKey, 'r'));
       });
+      if (mustPw) {
+        document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('pageHeaderTitle').innerText = 'Wajib Ganti Password Standar';
+        document.getElementById('pageHeaderSubtitle').innerText = 'Ganti password awal (123456) terlebih dahulu untuk membuka menu POS Siswa';
+        openPosChangePwModal(true);
+        return;
+      }
 
       // POS Kasir & SPMB
       const canCurPay = posKasirMode === 'SPMB' ? hasPosPerm('pos_spmb:kasir', 'c') : hasPosPerm('pos', 'c');
@@ -10450,6 +10528,16 @@
       }
     }
 
+    function onPosUserRoleChangeInModal() {
+      const idVal = String(document.getElementById('posUsrId')?.value || '').trim();
+      const roleVal = String(document.getElementById('posUsrRole')?.value || 'KASIR_UNIT').trim().toUpperCase();
+      const isAdminRole = (roleVal === 'ADMIN_KEUANGAN');
+      document.getElementById('posUsrPwAdminWrap')?.classList.toggle('hidden', !isAdminRole);
+      document.getElementById('posUsrPwNonAdminWrap')?.classList.toggle('hidden', isAdminRole);
+      document.getElementById('posUsrPwNewInfo')?.classList.toggle('hidden', isAdminRole || !!idVal);
+      document.getElementById('posUsrPwEditResetBox')?.classList.toggle('hidden', isAdminRole || !idVal);
+    }
+
     function openPosUserModal(idUser) {
       if (idUser && !hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak Edit User.'); return; }
       if (!idUser && !hasPosPerm('settings:users', 'c')) { alert('Akun Anda tidak memiliki hak Tambah User.'); return; }
@@ -10471,7 +10559,32 @@
       document.getElementById('posUsrNama').value = u ? u.Nama_Lengkap : '';
       document.getElementById('posUsrPassword').value = '';
       document.getElementById('posUsrStatus').value = u ? u.Status_Aktif : 'Aktif';
+      onPosUserRoleChangeInModal();
       openModal('posUserModal');
+    }
+
+    async function resetPosUserPasswordToDefaultUI() {
+      const idVal = document.getElementById('posUsrId')?.value || '';
+      const uname = document.getElementById('posUsrUsername')?.value.trim() || '';
+      const nama = document.getElementById('posUsrNama')?.value.trim() || '';
+      if (!idVal) return;
+      if (!hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak Reset Password User.'); return; }
+      if (!confirm(`Reset password akun @${uname} kembali menjadi standar "123456"?\nSaat login berikutnya, user wajib mengganti passwordnya sendiri.`)) return;
+      try {
+        await callPosApi('savePosUser', [{
+          ID_User: idVal,
+          Username: uname,
+          Nama_Lengkap: nama,
+          Role: document.getElementById('posUsrRole').value,
+          Unit_Akses: document.getElementById('posUsrUnit').value,
+          Status_Aktif: document.getElementById('posUsrStatus').value,
+          resetToDefault: true,
+          actor: posState.user?.Nama_Lengkap || posState.user?.Username || 'Admin'
+        }]);
+        closeModal('posUserModal');
+        await reloadPosData(false);
+        alert(`Password @${uname} telah direset menjadi 123456.`);
+      } catch (err) { alert(err.message || err); }
     }
 
     async function submitPosUserForm(e) {
@@ -10479,19 +10592,70 @@
       const idVal = document.getElementById('posUsrId').value;
       if (idVal && !hasPosPerm('settings:users', 'u')) { alert('Akun Anda tidak memiliki hak Edit User.'); return; }
       if (!idVal && !hasPosPerm('settings:users', 'c')) { alert('Akun Anda tidak memiliki hak Tambah User.'); return; }
+      const roleVal = document.getElementById('posUsrRole').value;
+      const pwVal = roleVal === 'ADMIN_KEUANGAN' ? document.getElementById('posUsrPassword').value.trim() : '';
       try {
         await callPosApi('savePosUser', [{
           ID_User: idVal,
           Username: document.getElementById('posUsrUsername').value.trim(),
           Nama_Lengkap: document.getElementById('posUsrNama').value.trim(),
-          Password: document.getElementById('posUsrPassword').value.trim(),
-          Role: document.getElementById('posUsrRole').value,
+          Password: pwVal,
+          Role: roleVal,
           Unit_Akses: document.getElementById('posUsrUnit').value,
           Status_Aktif: document.getElementById('posUsrStatus').value
         }]);
         closeModal('posUserModal');
         await reloadPosData(false);
       } catch (err) { alert(err.message || err); }
+    }
+
+    function openPosChangePwModal(forceLock) {
+      const forced = !!forceLock || isPosMustChangePwActive_();
+      const u = posState.user || {};
+      const infoEl = document.getElementById('posChangePwUserInfo');
+      if (infoEl) infoEl.textContent = `${u.Nama_Lengkap || '-'} (@${u.Username || '-'} • ${u.Role || '-'})`;
+      document.getElementById('posCpOld').value = '';
+      document.getElementById('posCpNew').value = '';
+      document.getElementById('posCpConfirm').value = '';
+      document.getElementById('posChangePwForcedBanner')?.classList.toggle('hidden', !forced);
+      document.getElementById('btnClosePosChangePw')?.classList.toggle('hidden', forced);
+      document.getElementById('btnCancelPosChangePw')?.classList.toggle('hidden', forced);
+      document.getElementById('btnLogoutFromChangePw')?.classList.toggle('hidden', !forced);
+      openModal('posChangePwModal');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    async function submitPosChangePwForm(e) {
+      e.preventDefault();
+      const u = posState.user;
+      if (!u || !u.ID_User) { alert('Sesi login tidak valid.'); return; }
+      const oldPw = document.getElementById('posCpOld')?.value.trim() || '';
+      const newPw = document.getElementById('posCpNew')?.value.trim() || '';
+      const confPw = document.getElementById('posCpConfirm')?.value.trim() || '';
+      if (newPw.length < 6) { alert('Password baru minimal 6 karakter.'); return; }
+      if (newPw === '123456') { alert('Password baru tidak boleh sama dengan password standar (123456).'); return; }
+      if (newPw !== confPw) { alert('Konfirmasi password baru tidak cocok.'); return; }
+      if (newPw === oldPw) { alert('Password baru harus berbeda dengan password lama.'); return; }
+
+      const btn = document.getElementById('btnSubmitPosChangePw');
+      const oldTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Menyimpan...'; }
+      try {
+        await callPosApi('changePosOwnPassword', [u.ID_User, oldPw, newPw]);
+        const wasForced = isPosMustChangePwActive_();
+        posState.user.mustChangePassword = false;
+        try { sessionStorage.setItem(STORAGE_POS_USER, JSON.stringify(posState.user)); } catch (er) {}
+        closeModal('posChangePwModal');
+        applyPosRbacUI();
+        if (wasForced) {
+          switchPosView(getFirstPermittedPosView());
+        }
+        alert('Password berhasil diperbarui!');
+      } catch (err) {
+        alert(err.message || err);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = oldTxt || 'Simpan Password Baru'; }
+      }
     }
 
     async function deletePosUserUI(id) {
