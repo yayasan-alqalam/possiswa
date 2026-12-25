@@ -1293,6 +1293,28 @@
                   <input id="setAlamatStruk" type="text" class="w-full border border-slate-300 rounded-xl px-3 py-2">
                 </div>
               </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label class="block font-bold text-slate-700">Logo Kop Nota / Kwitansi Pembayaran</label>
+                    <div class="text-[10px] text-slate-500">Upload logo sekolah/yayasan (mis. <code>LOGO_SIT.png</code>) agar tampil di bukti pembayaran siswa.</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <label class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer text-[11px] transition">
+                      <span>Pilih File Logo</span>
+                      <input id="setLogoStrukFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="handleLogoStrukUpload(event)" class="hidden">
+                    </label>
+                    <button type="button" onclick="resetLogoStrukToDefault()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[11px]">Reset Default</button>
+                  </div>
+                </div>
+                <input type="hidden" id="setLogoStrukData">
+                <div class="flex items-center gap-3 pt-1">
+                  <div class="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 overflow-hidden shrink-0">
+                    <img id="setLogoStrukPreview" src="logo.png" alt="Preview Logo Nota" onerror="this.style.opacity='0.2'" class="w-full h-full object-contain">
+                  </div>
+                  <div id="setLogoStrukInfo" class="text-[11px] text-slate-600 font-semibold">Menggunakan logo default (logo.png).</div>
+                </div>
+              </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Konfigurasi Kelas Awal per Unit (JSON)</label>
                 <textarea id="setKelasAwalJson" rows="3" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono text-[11px]"></textarea>
@@ -5366,18 +5388,19 @@
       const details = posState.transactionDetails.filter(d => d.ID_Transaksi === idTrx);
       const lembaga = String(posState.settings?.NAMA_LEMBAGA_STRUK || 'YAYASAN ISLAM AL QALAM (AMANAH UMMAT)').trim();
       const alamat = String(posState.settings?.ALAMAT_STRUK || 'Bagian Keuangan & Administrasi Siswa').trim();
+      const logoSrc = String(posState.settings?.LOGO_STRUK_URL || '').trim() || 'logo.png';
       const alamatHtml = escHtml(alamat).replace(/\r?\n/g, '<br>');
 
       document.getElementById('printReceiptArea').innerHTML = `
-        <div class="border-b-2 border-dashed border-slate-300 pb-3 text-center space-y-1">
-          <div class="flex items-center justify-center gap-2.5">
-            <img src="logo.png" alt="" onerror="this.style.display='none'" class="w-9 h-9 object-contain shrink-0">
-            <div class="text-center">
-              <div class="font-extrabold text-sm text-emerald-950 tracking-wide">${escHtml(lembaga)}</div>
+        <div class="border-b-2 border-dashed border-slate-300 pb-2.5">
+          <div class="flex items-center gap-3">
+            <img src="${escHtml(logoSrc)}" alt="Logo" onerror="this.style.display='none'" class="w-[74px] h-[74px] sm:w-20 sm:h-20 object-contain shrink-0">
+            <div class="flex-1 min-w-0 text-center space-y-1">
+              <div class="font-extrabold text-sm sm:text-[15px] text-emerald-950 tracking-wide leading-tight">${escHtml(lembaga)}</div>
               <div class="text-[11px] text-slate-600 leading-snug">${alamatHtml}</div>
+              <div class="inline-block mt-0.5 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-[10px]">BUKTI PEMBAYARAN RESMI</div>
             </div>
           </div>
-          <div class="inline-block mt-1 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-[10px]">BUKTI PEMBAYARAN RESMI</div>
         </div>
         <div class="grid grid-cols-2 gap-y-1 text-[11px] border-b border-slate-200 pb-3">
           <div>No. Kwitansi: <strong>${escHtml(trx.No_Kwitansi)}</strong></div>
@@ -10458,6 +10481,7 @@
       document.getElementById('setNamaStruk').value = st.NAMA_LEMBAGA_STRUK || '';
       document.getElementById('setAlamatStruk').value = st.ALAMAT_STRUK || '';
       document.getElementById('setKelasAwalJson').value = st.KELAS_AWAL_JSON || '';
+      setLogoStrukPreviewUI_(st.LOGO_STRUK_URL || '');
 
       const link = document.getElementById('setPosSheetLink');
       if (posState.posSpreadsheetUrl) {
@@ -10513,6 +10537,77 @@
       exportJsonToXlsx(posState.auditLogs || [], 'Audit_Log_POS_Siswa.xlsx', 'Audit_Log');
     }
 
+    function setLogoStrukPreviewUI_(dataUrl) {
+      const clean = String(dataUrl || '').trim();
+      const hid = document.getElementById('setLogoStrukData');
+      const img = document.getElementById('setLogoStrukPreview');
+      const info = document.getElementById('setLogoStrukInfo');
+      if (hid) hid.value = clean;
+      if (img) {
+        img.style.opacity = '1';
+        img.src = clean || 'logo.png';
+      }
+      if (info) {
+        info.textContent = clean
+          ? `Logo kustom terpasang (${Math.round(clean.length / 1024)} KB). Klik "Simpan Pengaturan" untuk menerapkan.`
+          : 'Menggunakan logo default (logo.png).';
+      }
+    }
+
+    function resetLogoStrukToDefault() {
+      const inp = document.getElementById('setLogoStrukFile');
+      if (inp) inp.value = '';
+      setLogoStrukPreviewUI_('');
+    }
+
+    function handleLogoStrukUpload(ev) {
+      const file = ev?.target?.files?.[0];
+      if (!file) return;
+      if (!/^image\//i.test(file.type || '')) {
+        alert('Pilih file gambar (PNG, JPG, WebP, atau SVG).');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (!rawUrl) return;
+        if (rawUrl.length <= 42000) {
+          setLogoStrukPreviewUI_(rawUrl);
+          return;
+        }
+        // Optimasi ukuran otomatis agar aman disimpan di sel Google Sheets (< 45.000 karakter)
+        const im = new Image();
+        im.onload = () => {
+          let maxDim = 240;
+          let outUrl = rawUrl;
+          for (let pass = 0; pass < 4 && outUrl.length > 42000; pass++) {
+            const scale = Math.min(1, maxDim / Math.max(im.width || maxDim, im.height || maxDim));
+            const w = Math.max(48, Math.round((im.width || maxDim) * scale));
+            const h = Math.max(48, Math.round((im.height || maxDim) * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(im, 0, 0, w, h);
+            outUrl = canvas.toDataURL('image/png');
+            if (outUrl.length > 42000) {
+              outUrl = canvas.toDataURL('image/webp', 0.85);
+            }
+            maxDim = Math.round(maxDim * 0.75);
+          }
+          if (outUrl.length > 46000) {
+            alert('Ukuran file logo terlalu besar untuk disimpan di Google Sheet. Pilih gambar dengan ukuran lebih kecil.');
+            return;
+          }
+          setLogoStrukPreviewUI_(outUrl);
+        };
+        im.onerror = () => alert('Gagal membaca file gambar.');
+        im.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
     async function savePosSettingsUI() {
       if (!hasPosPerm('settings:config', 'u')) { alert('Akun Anda tidak memiliki hak Simpan Pengaturan.'); return; }
       const btn = document.getElementById('btnSavePosSettings');
@@ -10530,6 +10625,7 @@
           BANK_LIST: document.getElementById('setBankList').value.trim(),
           NAMA_LEMBAGA_STRUK: document.getElementById('setNamaStruk').value.trim(),
           ALAMAT_STRUK: document.getElementById('setAlamatStruk').value.trim(),
+          LOGO_STRUK_URL: document.getElementById('setLogoStrukData')?.value.trim() || '',
           KELAS_AWAL_JSON: document.getElementById('setKelasAwalJson').value.trim()
         };
         const prevSt = posState.settings || {};
