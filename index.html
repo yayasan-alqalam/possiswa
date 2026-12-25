@@ -14,8 +14,20 @@
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     @media print {
       body * { visibility: hidden !important; }
-      #printReceiptArea, #printReceiptArea * { visibility: visible !important; }
-      #printReceiptArea {
+      body:not(.printing-deposit) #printReceiptArea,
+      body:not(.printing-deposit) #printReceiptArea * { visibility: visible !important; }
+      body:not(.printing-deposit) #printReceiptArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        padding: 16px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+      }
+      body.printing-deposit #printDepositArea,
+      body.printing-deposit #printDepositArea * { visibility: visible !important; }
+      body.printing-deposit #printDepositArea {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
@@ -121,6 +133,12 @@
               </button>
             </div>
           </div>
+
+          <button type="button" data-nav="kas_loket" onclick="switchPosView('kas_loket')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition">
+            <i data-lucide="wallet" class="w-4 h-4 shrink-0"></i>
+            <span class="flex-1 text-left truncate">Kas Loket &amp; Setoran</span>
+            <span id="navBadgeKasLoket" class="hidden px-1.5 py-0.5 rounded-full bg-amber-300 text-emerald-950 text-[10px] font-extrabold">0</span>
+          </button>
 
           <button type="button" data-nav="receivables" onclick="switchPosView('receivables')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl transition">
             <i data-lucide="receipt" class="w-4 h-4 shrink-0"></i>
@@ -1244,6 +1262,133 @@
         </section>
 
         <!-- ================= VIEW 7: PENGATURAN & USER ================= -->
+        <!-- ================= VIEW: KAS LOKET & SETORAN KAS TUNAI ================= -->
+        <section id="view-kas_loket" class="hidden space-y-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 text-xs text-sky-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-extrabold">Kontrol Kas Loket (Khusus Tunai / Cash):</span>
+              Setiap pembayaran <strong>Cash</strong> di POS masuk ke akun terpusat <strong>Kas Loket Kasir (POS)</strong> sebelum disetorkan ke Bendahara/Bank Yayasan. Pembayaran <strong>Transfer Bank</strong> otomatis masuk saldo bank terkait dan tidak memerlukan setoran loket.
+            </div>
+            <button type="button" onclick="reloadPosData(true, true)" class="px-3 py-1.5 rounded-xl bg-white border border-sky-300 text-sky-900 font-bold hover:bg-sky-100 shrink-0">Refresh Data Setoran</button>
+          </div>
+
+          <div id="kasLoketKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs"></div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5 font-bold">
+              <button type="button" id="kasLoketTabBelum" onclick="switchKasLoketTab('belum')" class="px-3.5 py-2 rounded-xl bg-emerald-700 text-white transition">Belum Disetor &amp; Rekap Harian</button>
+              <button type="button" id="kasLoketTabRiwayat" onclick="switchKasLoketTab('riwayat')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Riwayat Periode &amp; Bukti Serah Terima</button>
+            </div>
+            <div id="kasLoketSelectedSummary" class="text-[11px] font-bold text-slate-600 px-2"></div>
+          </div>
+
+          <!-- PANE 1: REKAP HARIAN & KWITANSI CASH BELUM DISETOR -->
+          <div id="kasLoketPaneBelum" class="space-y-4 text-xs">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Rekap Penerimaan Cash Harian</h3>
+                  <p class="text-[11px] text-slate-500">Ringkasan penerimaan tunai per tanggal agar kasir mudah mengajukan setoran harian atau per rentang tanggal.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <label class="text-[11px] font-bold text-slate-500">Periode:</label>
+                  <input id="klDateStart" type="date" onchange="renderKasLoketView()" class="border border-slate-300 rounded-xl px-2.5 py-1.5">
+                  <span class="text-slate-400">s/d</span>
+                  <input id="klDateEnd" type="date" onchange="renderKasLoketView()" class="border border-slate-300 rounded-xl px-2.5 py-1.5">
+                  <button type="button" onclick="resetKasLoketDateFilters()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 font-bold text-slate-600 hover:bg-slate-50">Reset</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-emerald-900 text-white text-[10px] uppercase">
+                    <tr>
+                      <th class="py-2 px-3">Tanggal Penerimaan</th>
+                      <th class="py-2 px-3 text-center">Total Kwitansi Cash</th>
+                      <th class="py-2 px-3 text-right">Total Cash Masuk</th>
+                      <th class="py-2 px-3 text-right">Belum Disetor</th>
+                      <th class="py-2 px-3 text-center">Status Setoran</th>
+                      <th class="py-2 px-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kasLoketDailyBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Daftar Kwitansi Cash Belum Disetor</h3>
+                  <p class="text-[11px] text-slate-500">Centang kwitansi Cash lalu ajukan serah terima fisik kas ke Bendahara / Bank Yayasan.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="klTrxSearch" type="text" oninput="renderKasLoketView()" placeholder="Cari no kwitansi, nama siswa, kasir..." class="w-56 border border-slate-300 rounded-xl px-3 py-1.5">
+                  <select id="klTrxUnitFilter" onchange="renderKasLoketView()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold">
+                    <option value="">Semua Unit</option>
+                  </select>
+                  <button id="btnSubmitSelectedCashDeposit" type="button" onclick="openCashDepositModalFromSelection()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    <span>Ajukan Setoran Terpilih</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-slate-100 text-[10px] uppercase text-slate-600 border-b">
+                    <tr>
+                      <th class="py-2 px-2.5 text-center w-9"><input id="klSelectAllCb" type="checkbox" onchange="toggleSelectAllUndepositedCash(this.checked)" class="rounded"></th>
+                      <th class="py-2 px-3">Tanggal &amp; No. Kwitansi</th>
+                      <th class="py-2 px-3">Siswa &amp; Unit</th>
+                      <th class="py-2 px-3">Rincian Item Pembayaran</th>
+                      <th class="py-2 px-3">Kasir</th>
+                      <th class="py-2 px-3 text-right">Nominal Cash</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kasLoketUndepBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANE 2: RIWAYAT BATCH SETORAN & BUKTI SERAH TERIMA -->
+          <div id="kasLoketPaneRiwayat" class="hidden space-y-4 text-xs">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Riwayat Batch Setoran Kas Loket</h3>
+                  <p class="text-[11px] text-slate-500">Jejak serah terima uang tunai kasir ke Keuangan beserta nomor mutasi verifikasi Keuangan.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="klHistSearch" type="text" oninput="renderKasLoketView()" placeholder="Cari no setoran, penyetor, ref..." class="w-56 border border-slate-300 rounded-xl px-3 py-1.5">
+                  <select id="klHistStatusFilter" onchange="renderKasLoketView()" class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold">
+                    <option value="">Semua Status</option>
+                    <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                    <option value="Sudah Diterima">Sudah Diterima Keuangan</option>
+                    <option value="Ditolak Keuangan">Ditolak Keuangan</option>
+                    <option value="Dibatalkan">Dibatalkan</option>
+                  </select>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-emerald-900 text-white text-[10px] uppercase">
+                    <tr>
+                      <th class="py-2 px-3">No. Setoran &amp; Tgl</th>
+                      <th class="py-2 px-3">Periode Kwitansi</th>
+                      <th class="py-2 px-3 text-right">Jml &amp; Total Cash</th>
+                      <th class="py-2 px-3">Tujuan &amp; Referensi</th>
+                      <th class="py-2 px-3">Penyetor</th>
+                      <th class="py-2 px-3 text-center">Status &amp; Verifikasi Keuangan</th>
+                      <th class="py-2 px-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kasLoketHistBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section id="view-settings" class="hidden space-y-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5 font-bold">
@@ -2297,6 +2442,79 @@
     </div>
   </div>
 
+  <!-- MODAL AJUKAN SETORAN KAS LOKET -->
+  <div id="cashDepositModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3">
+    <form onsubmit="submitCashDepositModal(event)" class="bg-white w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden text-xs">
+      <div class="bg-emerald-950 text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-sm">Ajukan Setoran Kas Tunai Loket</h3>
+          <div class="text-[11px] text-emerald-200/90 mt-0.5">Kirim batch kwitansi Cash ke Bagian Keuangan Yayasan untuk diverifikasi.</div>
+        </div>
+        <button type="button" onclick="closeModal('cashDepositModal')" class="text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-emerald-700">Ringkasan Batch Setoran</div>
+            <div id="cdModalSummaryMeta" class="font-bold text-slate-800 mt-0.5">-</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-emerald-700">Total Disetorkan</div>
+            <div id="cdModalTotalNom" class="text-lg font-extrabold text-emerald-900">Rp 0</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tanggal Penyetoran *</label>
+            <input id="cdTglSetoran" type="date" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tujuan Penyetoran *</label>
+            <select id="cdTujuanAkun" required class="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-bold"></select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">No. Ref / Slip Setoran Bank</label>
+            <input id="cdNoRef" type="text" placeholder="Contoh: SLIP-BSI-001 atau Tunai Langsung" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Kasir / Petugas Penyetor *</label>
+            <input id="cdPenyetor" type="text" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Catatan Serah Terima</label>
+          <input id="cdCatatan" type="text" placeholder="Contoh: Setoran tunai kasir harian periode..." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Daftar Kwitansi Cash Termasuk (<span id="cdModalTrxCount">0</span>)</div>
+          <div id="cdModalTrxPreview" class="max-h-36 overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50 space-y-1 text-[11px]"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2">
+        <button type="button" onclick="closeModal('cashDepositModal')" class="px-4 py-2 rounded-xl border font-bold">Batal</button>
+        <button id="btnConfirmCashDeposit" type="submit" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">Kirim Setoran ke Keuangan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL BERITA ACARA / BUKTI SERAH TERIMA KAS LOKET -->
+  <div id="depositPrintModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden text-xs max-h-[92vh] flex flex-col">
+      <div class="bg-emerald-950 text-white px-5 py-3 flex items-center justify-between no-print shrink-0">
+        <h3 class="font-extrabold text-sm">Berita Acara Setoran Kas Loket</h3>
+        <button type="button" onclick="closeModal('depositPrintModal')" class="text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="printDepositArea" class="p-6 space-y-4 bg-white text-slate-900 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t flex justify-end gap-2 no-print shrink-0">
+        <button type="button" onclick="closeModal('depositPrintModal')" class="px-4 py-2 rounded-xl border font-bold">Tutup</button>
+        <button type="button" onclick="printDepositBeritaAcara()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Cetak Berita Acara</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL CETAK KWITANSI / STRUK -->
   <div id="receiptModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden text-xs">
@@ -2353,6 +2571,8 @@
       negotiations: [],
       invoices: [],
       transactions: [],
+      undepositedCashTransactions: [],
+      setoranKas: [],
       trxStats: null,
       transactionDetails: [],
       users: [],
@@ -2716,12 +2936,15 @@
           const sec = await callPosApi('getPosSecondaryData', []);
           if (sec && sec.success) {
             if (Array.isArray(sec.transactions)) posState.transactions = sec.transactions;
+            if (Array.isArray(sec.undepositedCashTransactions)) posState.undepositedCashTransactions = sec.undepositedCashTransactions;
+            if (Array.isArray(sec.setoranKas)) posState.setoranKas = sec.setoranKas;
             if (Array.isArray(sec.transactionDetails)) posState.transactionDetails = sec.transactionDetails;
             if (Array.isArray(sec.auditLogs)) posState.auditLogs = sec.auditLogs;
             if (Array.isArray(sec.reminderLogs)) posState.reminderLogs = sec.reminderLogs;
             if (Array.isArray(sec.classHistory)) posState.classHistory = sec.classHistory;
             posState._secondaryLoaded = true;
-            if (['reports', 'wa_templates', 'settings', 'receivables'].includes(currentView)) {
+            updateKasLoketNavBadge();
+            if (['reports', 'wa_templates', 'settings', 'receivables', 'kas_loket'].includes(currentView)) {
               renderCurrentView();
             }
           }
@@ -2801,6 +3024,8 @@
           posState.negotiations = op.negotiations || [];
           posState.invoices = op.invoices || [];
           posState.transactions = op.transactions || [];
+          posState.undepositedCashTransactions = op.undepositedCashTransactions || [];
+          posState.setoranKas = op.setoranKas || [];
           posState.trxStats = op.trxStats || posState.trxStats;
           posState.transactionDetails = op.transactionDetails || [];
           posState.users = op.users || posState.users;
@@ -2813,6 +3038,7 @@
         populateGlobalSelectors();
         applyPosRbacUI();
         updateSisBadge();
+        updateKasLoketNavBadge();
         renderCurrentView();
         sendMsgToWaExtTargets({ type: 'ALQALAM_WA_PING' });
         if (showToast) alert(`Sinkronisasi selesai (${posState.students.length} siswa, ${posState.invoices.length} tagihan).`);
@@ -3232,6 +3458,7 @@
         dashboard: ['Dashboard Piutang & Keuangan', 'Ringkasan piutang siswa, penerimaan kas, dan kolektibilitas yayasan'],
         pos: ['POS Kasir Pembayaran', 'Terima pembayaran lunas atau cicilan bebas (Cash / Transfer Bank) & cetak struk'],
         pos_spmb: ['POS Daftar Ulang (SPMB)', 'Pembayaran tagihan Tahunan & SPP Juli calon siswa baru lulus observasi'],
+        kas_loket: ['Kas Loket & Setoran Kas Tunai', 'Kontrol saldo uang tunai di loket kasir & pengajuan serah terima ke Keuangan Yayasan'],
         receivables: ['Kartu Piutang Siswa', 'Pantau seluruh tagihan Gedung, Seragam, Kegiatan, dan SPP per siswa'],
         generate: ['Generate Tagihan Bulanan & Tahunan', 'Buat tagihan massal otomatis sesuai Skema Biaya, Kelas Awal, L/P & Diskon'],
         schemes: ['Master Skema Biaya & Aturan Diskon', 'Atur tarif per Tahun Ajaran serta diskon Gelombang, Masa Kerja Karyawan & Yatim'],
@@ -3245,7 +3472,7 @@
       document.getElementById('pageHeaderSubtitle').innerText = t[1];
 
       if (window.innerWidth < 1024) document.getElementById('sidebarNavWrap')?.classList.add('hidden');
-      if (!posState._secondaryLoaded && ['reports', 'wa_templates', 'settings', 'receivables'].includes(domSection)) {
+      if (!posState._secondaryLoaded && ['reports', 'wa_templates', 'settings', 'receivables', 'kas_loket'].includes(domSection)) {
         ensurePosSecondaryLoaded();
       }
       renderCurrentView();
@@ -3254,6 +3481,7 @@
     function renderCurrentView() {
       if (currentView === 'dashboard') renderDashboardView();
       else if (currentView === 'pos') renderPosView();
+      else if (currentView === 'kas_loket') renderKasLoketView();
       else if (currentView === 'receivables') renderReceivablesView();
       else if (currentView === 'generate') renderGenerateView();
       else if (currentView === 'schemes') renderSchemesView();
@@ -3261,6 +3489,7 @@
       else if (currentView === 'reports') renderReportsView();
       else if (currentView === 'wa_templates') renderWaTemplatesView();
       else if (currentView === 'settings') renderSettingsView();
+      updateKasLoketNavBadge();
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
@@ -4579,13 +4808,23 @@
           if (updMap[inv.ID_Tagihan]) Object.assign(inv, updMap[inv.ID_Tagihan]);
         });
       }
-      if (res.trxRecord) posState.transactions.unshift(res.trxRecord);
+      if (res.trxRecord) {
+        posState.transactions.unshift(res.trxRecord);
+        if (isCashPaymentMethodPosUI(res.trxRecord.Metode_Bayar)) {
+          posState.undepositedCashTransactions = [res.trxRecord].concat(posState.undepositedCashTransactions || []);
+        }
+      }
       if (Array.isArray(res.trxRecords) && res.trxRecords.length) {
         posState.transactions = res.trxRecords.slice().reverse().concat(posState.transactions);
+        const newCash = res.trxRecords.filter(t => isCashPaymentMethodPosUI(t.Metode_Bayar));
+        if (newCash.length) {
+          posState.undepositedCashTransactions = newCash.slice().reverse().concat(posState.undepositedCashTransactions || []);
+        }
       }
       if (Array.isArray(res.detailRecords) && res.detailRecords.length) {
         posState.transactionDetails = res.detailRecords.concat(posState.transactionDetails);
       }
+      updateKasLoketNavBadge();
     }
 
     async function executePosPaymentRequest(payload) {
@@ -8705,46 +8944,6 @@
     function syncSdkAsalBadgePos() {
       const sel = document.getElementById('sdkAsalQuickSelect');
       const inp = document.getElementById('sdkAsalSekolahInput');
-      const info = document.getElementById('sdkAsalAlumniInfo');
-      if (!inp) return;
-      const val = String(inp.value || '').trim();
-      const units = getUnitNamesList();
-      const matched = units.find(u => u.toLowerCase() === val.toLowerCase()) || '';
-      if (sel) sel.value = matched ? matched : (val ? '__MANUAL__' : '');
-      const alumHit = matchAlQalamUnitNamePosUI(val);
-      if (info) {
-        if (alumHit) {
-          info.classList.remove('hidden');
-          info.textContent = `✓ Terdeteksi Alumni ${alumHit} (berhak Diskon Saudara/Alumni)`;
-        } else {
-          info.classList.add('hidden');
-          info.textContent = '';
-        }
-      }
-    }
-
-    function checkStudentAlumniPosUI(stu, byIdMap) {
-      if (!stu) return { ok: false, unitAsal: '' };
-      const alumFromAsal = matchAlQalamUnitNamePosUI(stu.Asal_Sekolah || '');
-      if (alumFromAsal) return { ok: true, unitAsal: alumFromAsal, source: 'Asal Sekolah' };
-      const stuNisn = String(stu.NISN || '').trim();
-      const stuNik = String(stu.NIK_Siswa || '').trim();
-      const stuName = String(stu.Nama_Lengkap || '').trim().toLowerCase();
-      const stuDob = String(stu.Tgl_Lahir || '').trim();
-      const list = byIdMap ? Object.values(byIdMap) : (posState.students || []);
-      const dbAlum = list.find(o => {
-        if (!o || o.ID_Siswa === stu.ID_Siswa) return false;
-        if (!/lulus|alumni/i.test(String(o.Status_Siswa || ''))) return false;
-        if (stuNisn && String(o.NISN || '').trim() === stuNisn) return true;
-        if (stuNik && String(o.NIK_Siswa || '').trim() === stuNik) return true;
-        if (stuName && stuDob && String(o.Nama_Lengkap || '').trim().toLowerCase() === stuName && String(o.Tgl_Lahir || '').trim() === stuDob) return true;
-        return false;
-      });
-      if (dbAlum) return { ok: true, unitAsal: dbAlum.Unit_Sekolah || 'SIT Al Qalam', source: 'DB Alumni' };
-      return { ok: false, unitAsal: '' };
-    }
-
-    function isStudentKelasAkhirPosUI(unitName, tingkatKelas) {
       const u = String(unitName || '').trim().toUpperCase();
       const s = String(tingkatKelas || '').trim().toUpperCase();
       if (!s) return false;
@@ -10081,6 +10280,7 @@
       { key: 'pos', label: 'POS Kasir Pembayaran', group: 'Side Menu', ops: 'CR' },
       { key: 'pos_spmb:dash', label: 'POS SPMB • Dashboard Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
       { key: 'pos_spmb:kasir', label: 'POS SPMB • Kasir Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
+      { key: 'kas_loket', label: 'Kas Loket & Setoran Tunai', group: 'Side Menu', ops: 'CRUD' },
       { key: 'receivables:unpaid', label: 'Kartu Piutang • Tab Sisa Tagihan, Saldo Awal & Bayar', group: 'Side & Tab Menu', parent: 'receivables', ops: 'CRUD' },
       { key: 'receivables:history', label: 'Kartu Piutang • Tab Riwayat & WA Struk', group: 'Tab Menu', parent: 'receivables', ops: 'CR' },
       { key: 'generate', label: 'Generate Tagihan', group: 'Side Menu', ops: 'CRU' },
@@ -10126,6 +10326,7 @@
           locked: false,
           perms: buildPosPermSet_({
             dashboard: true, pos: true, 'pos_spmb:dash': true, 'pos_spmb:kasir': true,
+            kas_loket: true,
             'receivables:unpaid': { c: true, r: true, u: true, d: false }, 'receivables:history': true,
             generate: true, 'schemes:tarif': true, 'schemes:dasar_seragam': true, 'schemes:diskon': true,
             negotiations: true, 'reports:trx': { c: false, r: true, u: true, d: false },
@@ -10142,6 +10343,7 @@
             pos: { c: true, r: true, u: false, d: false },
             'pos_spmb:dash': { r: true, c: false },
             'pos_spmb:kasir': { c: true, r: true },
+            kas_loket: { c: true, r: true, u: false, d: true },
             'receivables:unpaid': { c: true, r: true, u: false, d: false },
             'receivables:history': { c: true, r: true },
             'reports:trx': { r: true, u: false, d: false },
@@ -10157,6 +10359,7 @@
           perms: buildPosPermSet_({
             dashboard: { r: true },
             'pos_spmb:dash': { r: true },
+            kas_loket: { r: true },
             'receivables:unpaid': { r: true },
             'receivables:history': { r: true },
             'reports:trx': { r: true },
@@ -10182,11 +10385,15 @@
         const seen = new Set();
         defaults.forEach(def => {
           const hit = parsed.find(x => String(x.id || '').toUpperCase() === def.id);
+          const mergedPerms = def.locked ? def.perms : buildPosPermSet_(hit ? hit.perms : def.perms);
+          if (!def.locked && hit && hit.perms && !Object.prototype.hasOwnProperty.call(hit.perms, 'kas_loket') && def.perms.kas_loket) {
+            mergedPerms.kas_loket = { ...def.perms.kas_loket };
+          }
           merged.push({
             id: def.id,
             nama: (hit && hit.nama) || def.nama,
             locked: !!def.locked,
-            perms: def.locked ? def.perms : buildPosPermSet_(hit ? hit.perms : def.perms)
+            perms: mergedPerms
           });
           seen.add(def.id);
         });
@@ -10237,7 +10444,7 @@
     }
 
     function getFirstPermittedPosView() {
-      const order = ['dashboard', 'pos', 'pos_spmb', 'receivables', 'generate', 'schemes', 'negotiations', 'reports', 'wa_templates', 'settings'];
+      const order = ['dashboard', 'pos', 'pos_spmb', 'kas_loket', 'receivables', 'generate', 'schemes', 'negotiations', 'reports', 'wa_templates', 'settings'];
       return order.find(k => canAccessPosNavGroup(k)) || 'dashboard';
     }
 
@@ -10777,6 +10984,548 @@
       } finally {
         if (btn) { btn.disabled = false; btn.innerText = oldTxt || 'Simpan Password Baru'; }
       }
+    }
+
+    let kasLoketTab = 'belum';
+    const kasLoketSelectedIds = new Set();
+
+    function isCashPaymentMethodPosUI(metode) {
+      const m = String(metode || '').trim().toLowerCase();
+      if (!m) return true;
+      if (m.indexOf('transfer') >= 0 || m.indexOf('bank') >= 0 || m.indexOf('qris') >= 0 || m.indexOf('va') >= 0) return false;
+      return m.indexOf('cash') >= 0 || m.indexOf('tunai') >= 0 || m === 'kas';
+    }
+
+    function normalizeTrxDatePosUI(val) {
+      const s = String(val || '').trim();
+      const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : s.slice(0, 10);
+    }
+
+    function getAllValidCashTrxListPosUI() {
+      const map = new Map();
+      (posState.undepositedCashTransactions || []).forEach(t => {
+        if (t && t.ID_Transaksi) map.set(String(t.ID_Transaksi), t);
+      });
+      (posState.transactions || []).forEach(t => {
+        if (t && t.ID_Transaksi) map.set(String(t.ID_Transaksi), t);
+      });
+      return Array.from(map.values()).filter(t =>
+        String(t.Status_Transaksi || 'Sah').trim() !== 'Void' &&
+        isCashPaymentMethodPosUI(t.Metode_Bayar) &&
+        Number(t.Total_Bayar || 0) > 0
+      );
+    }
+
+    function getLockedDepositMapPosUI() {
+      const m = new Map();
+      (posState.setoranKas || []).forEach(b => {
+        const st = String(b.Status_Setoran || '').trim();
+        if (st === 'Dibatalkan' || st === 'Ditolak Keuangan') return;
+        let ids = Array.isArray(b.ID_Transaksi_List) ? b.ID_Transaksi_List : [];
+        if (!ids.length && b.ID_Transaksi_JSON) {
+          try { const p = JSON.parse(b.ID_Transaksi_JSON); if (Array.isArray(p)) ids = p; } catch (e) {}
+        }
+        ids.forEach(id => { if (id) m.set(String(id), b); });
+      });
+      return m;
+    }
+
+    function getUndepositedCashTrxListPosUI() {
+      const locked = getLockedDepositMapPosUI();
+      const unitScope = getPosUserUnitScope();
+      return getAllValidCashTrxListPosUI().filter(t => {
+        if (locked.has(String(t.ID_Transaksi))) return false;
+        if (unitScope && String(t.Unit_Sekolah || '').trim() !== unitScope) return false;
+        return true;
+      }).sort((a, b) => String(b.Tanggal_Bayar || '').localeCompare(String(a.Tanggal_Bayar || '')));
+    }
+
+    function updateKasLoketNavBadge() {
+      const el = document.getElementById('navBadgeKasLoket');
+      if (!el) return;
+      const undep = getUndepositedCashTrxListPosUI().length;
+      const pend = (posState.setoranKas || []).filter(b => b.Status_Setoran === 'Menunggu Verifikasi').length;
+      const cnt = undep > 0 ? undep : pend;
+      el.innerText = cnt;
+      el.classList.toggle('hidden', cnt <= 0);
+    }
+
+    function switchKasLoketTab(tab) {
+      kasLoketTab = tab === 'riwayat' ? 'riwayat' : 'belum';
+      renderKasLoketView();
+    }
+
+    function resetKasLoketDateFilters() {
+      const d1 = document.getElementById('klDateStart');
+      const d2 = document.getElementById('klDateEnd');
+      if (d1) d1.value = '';
+      if (d2) d2.value = '';
+      renderKasLoketView();
+    }
+
+    function renderKasLoketView() {
+      const tabBelumBtn = document.getElementById('kasLoketTabBelum');
+      const tabRiwBtn = document.getElementById('kasLoketTabRiwayat');
+      const paneBelum = document.getElementById('kasLoketPaneBelum');
+      const paneRiw = document.getElementById('kasLoketPaneRiwayat');
+      if (tabBelumBtn) tabBelumBtn.className = kasLoketTab === 'belum' ? 'px-3.5 py-2 rounded-xl bg-emerald-700 text-white transition' : 'px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      if (tabRiwBtn) tabRiwBtn.className = kasLoketTab === 'riwayat' ? 'px-3.5 py-2 rounded-xl bg-emerald-700 text-white transition' : 'px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      if (paneBelum) paneBelum.classList.toggle('hidden', kasLoketTab !== 'belum');
+      if (paneRiw) paneRiw.classList.toggle('hidden', kasLoketTab !== 'riwayat');
+
+      const allCash = getAllValidCashTrxListPosUI();
+      const undepAll = getUndepositedCashTrxListPosUI();
+      const batches = posState.setoranKas || [];
+      const waitingBatches = batches.filter(b => b.Status_Setoran === 'Menunggu Verifikasi');
+      const acceptedBatches = batches.filter(b => b.Status_Setoran === 'Sudah Diterima');
+
+      const sumUndep = undepAll.reduce((a, b) => a + Number(b.Total_Bayar || 0), 0);
+      const sumWaiting = waitingBatches.reduce((a, b) => a + Number(b.Total_Nominal || 0), 0);
+      const sumAccepted = acceptedBatches.reduce((a, b) => a + Number(b.Total_Nominal || 0), 0);
+
+      const todayWib = typeof todayIsoWibPos_ === 'function' ? todayIsoWibPos_() : new Date().toISOString().slice(0, 10);
+      const todayAllTrx = (posState.transactions || []).filter(t => String(t.Status_Transaksi || 'Sah') !== 'Void' && normalizeTrxDatePosUI(t.Tanggal_Bayar) === todayWib);
+      const todayCash = todayAllTrx.filter(t => isCashPaymentMethodPosUI(t.Metode_Bayar)).reduce((a, b) => a + Number(b.Total_Bayar || 0), 0);
+      const todayBank = todayAllTrx.filter(t => !isCashPaymentMethodPosUI(t.Metode_Bayar)).reduce((a, b) => a + Number(b.Total_Bayar || 0), 0);
+
+      const kpiGrid = document.getElementById('kasLoketKpiGrid');
+      if (kpiGrid) {
+        kpiGrid.innerHTML = `
+          <div class="bg-gradient-to-br from-emerald-900 to-teal-800 text-white rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] font-bold text-emerald-200 uppercase">Kas di Tangan (Belum Disetor)</div>
+            <div class="text-xl font-extrabold mt-1">${formatRp(sumUndep)}</div>
+            <div class="text-[10px] text-emerald-100/90 mt-1">${undepAll.length} kwitansi Cash menunggu setoran</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 text-amber-950 rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] font-bold text-amber-800 uppercase">Menunggu Verifikasi Keuangan</div>
+            <div class="text-xl font-extrabold mt-1">${formatRp(sumWaiting)}</div>
+            <div class="text-[10px] text-amber-700 mt-1">${waitingBatches.length} batch setoran diajukan kasir</div>
+          </div>
+          <div class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] font-bold text-emerald-700 uppercase">Sudah Disetor &amp; Diterima</div>
+            <div class="text-xl font-extrabold text-emerald-900 mt-1">${formatRp(sumAccepted)}</div>
+            <div class="text-[10px] text-slate-500 mt-1">${acceptedBatches.length} batch terverifikasi Keuangan</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-500 uppercase">Penerimaan Hari Ini (${todayWib})</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-1">${formatRp(todayCash + todayBank)}</div>
+            <div class="text-[10px] text-slate-500 mt-1">Cash: <strong class="text-emerald-700">${formatRp(todayCash)}</strong> &bull; Bank: <strong class="text-sky-700">${formatRp(todayBank)}</strong></div>
+          </div>
+        `;
+      }
+
+      const unitSel = document.getElementById('klTrxUnitFilter');
+      if (unitSel && unitSel.options.length <= 1) {
+        getUnitNamesList().forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u;
+          opt.textContent = u;
+          unitSel.appendChild(opt);
+        });
+      }
+
+      // 1. Rekap Harian Cash
+      const dStart = String(document.getElementById('klDateStart')?.value || '').trim();
+      const dEnd = String(document.getElementById('klDateEnd')?.value || '').trim();
+      const lockedMap = getLockedDepositMapPosUI();
+      const unitScope = getPosUserUnitScope();
+      const byDay = {};
+      allCash.forEach(t => {
+        if (unitScope && String(t.Unit_Sekolah || '').trim() !== unitScope) return;
+        const d = normalizeTrxDatePosUI(t.Tanggal_Bayar);
+        if (!d) return;
+        if (dStart && d < dStart) return;
+        if (dEnd && d > dEnd) return;
+        if (!byDay[d]) byDay[d] = { tanggal: d, count: 0, total: 0, undepCount: 0, undepTotal: 0, waitCount: 0, accCount: 0 };
+        byDay[d].count += 1;
+        byDay[d].total += Number(t.Total_Bayar || 0);
+        const batch = lockedMap.get(String(t.ID_Transaksi));
+        if (!batch) {
+          byDay[d].undepCount += 1;
+          byDay[d].undepTotal += Number(t.Total_Bayar || 0);
+        } else if (batch.Status_Setoran === 'Menunggu Verifikasi') {
+          byDay[d].waitCount += 1;
+        } else if (batch.Status_Setoran === 'Sudah Diterima') {
+          byDay[d].accCount += 1;
+        }
+      });
+      const dailyRows = Object.values(byDay).sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+      const dailySlice = applyPosTablePagination('kasLoketDaily', dailyRows, {
+        tbodyId: 'kasLoketDailyBody',
+        filterKey: `${dStart}|${dEnd}|${unitScope}`,
+        rerender: renderKasLoketView
+      });
+      const canCreate = hasPosPerm('kas_loket', 'c');
+      const dailyBody = document.getElementById('kasLoketDailyBody');
+      if (dailyBody) {
+        dailyBody.innerHTML = dailySlice.length ? dailySlice.map(r => {
+          let stBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Sudah Diterima Semua</span>`;
+          if (r.undepCount > 0 && (r.waitCount > 0 || r.accCount > 0)) {
+            stBadge = `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">Sebagian Belum Disetor (${r.undepCount})</span>`;
+          } else if (r.undepCount > 0) {
+            stBadge = `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">Belum Disetor (${r.undepCount})</span>`;
+          } else if (r.waitCount > 0) {
+            stBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Menunggu Verifikasi Keuangan</span>`;
+          }
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 font-bold text-slate-800">${escHtml(r.tanggal)}</td>
+              <td class="py-2 px-3 text-center font-semibold">${r.count} kwitansi</td>
+              <td class="py-2 px-3 text-right font-bold text-slate-900">${formatRp(r.total)}</td>
+              <td class="py-2 px-3 text-right font-extrabold ${r.undepTotal > 0 ? 'text-rose-700' : 'text-emerald-700'}">${formatRp(r.undepTotal)}</td>
+              <td class="py-2 px-3 text-center">${stBadge}</td>
+              <td class="py-2 px-3 text-center">
+                ${r.undepCount > 0 && canCreate
+                  ? `<button type="button" onclick="openCashDepositModalForDate('${escHtml(r.tanggal)}')" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px]">Ajukan Setor Tanggal Ini</button>`
+                  : `<span class="text-[10px] text-slate-400">${r.undepCount > 0 ? 'Read-Only' : 'Selesai'}</span>`}
+              </td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi pembayaran Cash pada periode ini.</td></tr>`;
+      }
+
+      // 2. Undeposited Cash List
+      const q = String(document.getElementById('klTrxSearch')?.value || '').trim().toLowerCase();
+      const uFilt = String(document.getElementById('klTrxUnitFilter')?.value || '').trim();
+      const undepFiltered = undepAll.filter(t => {
+        const d = normalizeTrxDatePosUI(t.Tanggal_Bayar);
+        if (dStart && d < dStart) return false;
+        if (dEnd && d > dEnd) return false;
+        if (uFilt && String(t.Unit_Sekolah || '').trim() !== uFilt) return false;
+        if (q) {
+          const hay = `${t.No_Kwitansi} ${t.Nama_Siswa} ${t.NIS} ${t.Kasir} ${t.Ringkasan_Item}`.toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+      const validIdsSet = new Set(undepAll.map(t => String(t.ID_Transaksi)));
+      Array.from(kasLoketSelectedIds).forEach(id => { if (!validIdsSet.has(id)) kasLoketSelectedIds.delete(id); });
+
+      const undepSlice = applyPosTablePagination('kasLoketUndep', undepFiltered, {
+        tbodyId: 'kasLoketUndepBody',
+        filterKey: `${dStart}|${dEnd}|${q}|${uFilt}`,
+        rerender: renderKasLoketView
+      });
+      const undepBody = document.getElementById('kasLoketUndepBody');
+      if (undepBody) {
+        undepBody.innerHTML = undepSlice.length ? undepSlice.map(t => {
+          const id = String(t.ID_Transaksi);
+          const chk = kasLoketSelectedIds.has(id) ? 'checked' : '';
+          return `
+            <tr class="hover:bg-emerald-50/40">
+              <td class="py-2 px-2.5 text-center"><input type="checkbox" ${chk} onchange="toggleSelectUndepositedCash('${escHtml(id)}', this.checked)" class="rounded"></td>
+              <td class="py-2 px-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escHtml(normalizeTrxDatePosUI(t.Tanggal_Bayar))}</div>
+                <div class="text-[10px] font-mono text-emerald-700">${escHtml(t.No_Kwitansi)}</div>
+              </td>
+              <td class="py-2 px-3">
+                <div class="font-bold text-slate-900">${escHtml(t.Nama_Siswa)}</div>
+                <div class="text-[10px] text-slate-500">NIS ${escHtml(t.NIS || '-')} &bull; ${escHtml(t.Unit_Sekolah || '-')}</div>
+              </td>
+              <td class="py-2 px-3 text-slate-700">${escHtml(t.Ringkasan_Item || '-')}</td>
+              <td class="py-2 px-3 text-slate-600 font-semibold">${escHtml(t.Kasir || '-')}</td>
+              <td class="py-2 px-3 text-right font-extrabold text-emerald-800 whitespace-nowrap">${formatRp(t.Total_Bayar)}</td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="py-8 text-center text-slate-400">Semua pembayaran Cash sudah diajukan / disetor!</td></tr>`;
+      }
+      const btnSubmitSel = document.getElementById('btnSubmitSelectedCashDeposit');
+      if (btnSubmitSel) btnSubmitSel.classList.toggle('hidden', !canCreate);
+      updateKasLoketSelectedSummary_();
+
+      // 3. History Batch Setoran
+      const hq = String(document.getElementById('klHistSearch')?.value || '').trim().toLowerCase();
+      const hSt = String(document.getElementById('klHistStatusFilter')?.value || '').trim();
+      const histFiltered = batches.filter(b => {
+        if (hSt && String(b.Status_Setoran || '').trim() !== hSt) return false;
+        if (hq) {
+          const hay = `${b.No_Setoran} ${b.Kasir_Penyetor} ${b.Nama_Akun_Tujuan} ${b.No_Ref_Setor} ${b.No_Bukti_Keu || ''}`.toLowerCase();
+          if (hay.indexOf(hq) === -1) return false;
+        }
+        return true;
+      });
+      const histSlice = applyPosTablePagination('kasLoketHist', histFiltered, {
+        tbodyId: 'kasLoketHistBody',
+        filterKey: `${hq}|${hSt}`,
+        rerender: renderKasLoketView
+      });
+      const canDel = hasPosPerm('kas_loket', 'd');
+      const histBody = document.getElementById('kasLoketHistBody');
+      if (histBody) {
+        histBody.innerHTML = histSlice.length ? histSlice.map(b => {
+          const st = String(b.Status_Setoran || '').trim();
+          const stCls = st === 'Sudah Diterima'
+            ? 'bg-emerald-100 text-emerald-800'
+            : (st === 'Menunggu Verifikasi' ? 'bg-amber-100 text-amber-800' : (st === 'Ditolak Keuangan' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'));
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 whitespace-nowrap">
+                <div class="font-mono font-extrabold text-emerald-900">${escHtml(b.No_Setoran)}</div>
+                <div class="text-[10px] text-slate-500">Tgl Setor: ${escHtml(b.Tanggal_Setoran)}</div>
+              </td>
+              <td class="py-2 px-3 whitespace-nowrap font-semibold text-slate-700">${escHtml(b.Periode_Mulai)} s/d ${escHtml(b.Periode_Selesai)}</td>
+              <td class="py-2 px-3 text-right whitespace-nowrap">
+                <div class="font-extrabold text-slate-900">${formatRp(b.Total_Nominal)}</div>
+                <div class="text-[10px] text-slate-500">${b.Jumlah_Kwitansi} kwitansi Cash</div>
+              </td>
+              <td class="py-2 px-3">
+                <div class="font-bold text-slate-800">${escHtml(b.Nama_Akun_Tujuan)}</div>
+                <div class="text-[10px] text-slate-500">Ref: ${escHtml(b.No_Ref_Setor || '-')}</div>
+              </td>
+              <td class="py-2 px-3 font-semibold text-slate-700">${escHtml(b.Kasir_Penyetor)}</td>
+              <td class="py-2 px-3 text-center">
+                <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${stCls}">${escHtml(st)}</span>
+                ${b.Diverifikasi_Oleh ? `<div class="text-[10px] text-slate-500 mt-0.5">${escHtml(b.Diverifikasi_Oleh)}${b.No_Bukti_Keu ? ' &bull; ' + escHtml(b.No_Bukti_Keu) : ''}</div>` : ''}
+                ${b.Alasan_Tolak ? `<div class="text-[10px] text-rose-600 mt-0.5">${escHtml(b.Alasan_Tolak)}</div>` : ''}
+              </td>
+              <td class="py-2 px-3 text-center whitespace-nowrap space-x-1">
+                <button type="button" onclick="openDepositBatchDetailModal('${escHtml(b.ID_Setoran)}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[10px]">Detail &amp; Cetak</button>
+                ${st === 'Menunggu Verifikasi' && canDel ? `<button type="button" onclick="cancelCashDepositBatchUI('${escHtml(b.ID_Setoran)}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">Batalkan</button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada riwayat setoran kas loket.</td></tr>`;
+      }
+    }
+
+    function updateKasLoketSelectedSummary_() {
+      const el = document.getElementById('kasLoketSelectedSummary');
+      if (!el) return;
+      const undep = getUndepositedCashTrxListPosUI();
+      const selRows = undep.filter(t => kasLoketSelectedIds.has(String(t.ID_Transaksi)));
+      if (!selRows.length) {
+        el.innerHTML = `<span class="text-slate-400">Pilih kwitansi Cash di bawah untuk diajukan setor</span>`;
+        return;
+      }
+      const tot = selRows.reduce((a, b) => a + Number(b.Total_Bayar || 0), 0);
+      el.innerHTML = `<span class="text-emerald-800">${selRows.length} kwitansi dipilih &bull; Total: <strong>${formatRp(tot)}</strong></span>`;
+    }
+
+    function toggleSelectUndepositedCash(id, checked) {
+      if (checked) kasLoketSelectedIds.add(String(id));
+      else kasLoketSelectedIds.delete(String(id));
+      updateKasLoketSelectedSummary_();
+    }
+
+    function toggleSelectAllUndepositedCash(checked) {
+      const q = String(document.getElementById('klTrxSearch')?.value || '').trim().toLowerCase();
+      const uFilt = String(document.getElementById('klTrxUnitFilter')?.value || '').trim();
+      const dStart = String(document.getElementById('klDateStart')?.value || '').trim();
+      const dEnd = String(document.getElementById('klDateEnd')?.value || '').trim();
+      getUndepositedCashTrxListPosUI().forEach(t => {
+        const d = normalizeTrxDatePosUI(t.Tanggal_Bayar);
+        if (dStart && d < dStart) return;
+        if (dEnd && d > dEnd) return;
+        if (uFilt && String(t.Unit_Sekolah || '').trim() !== uFilt) return;
+        if (q) {
+          const hay = `${t.No_Kwitansi} ${t.Nama_Siswa} ${t.NIS} ${t.Kasir} ${t.Ringkasan_Item}`.toLowerCase();
+          if (hay.indexOf(q) === -1) return;
+        }
+        if (checked) kasLoketSelectedIds.add(String(t.ID_Transaksi));
+        else kasLoketSelectedIds.delete(String(t.ID_Transaksi));
+      });
+      renderKasLoketView();
+    }
+
+    let pendingDepositTrxList = [];
+
+    function openCashDepositModalForDate(ymd) {
+      if (!hasPosPerm('kas_loket', 'c')) { alert('Akun Anda tidak memiliki hak Mengajukan Setoran Kas.'); return; }
+      const list = getUndepositedCashTrxListPosUI().filter(t => normalizeTrxDatePosUI(t.Tanggal_Bayar) === ymd);
+      if (!list.length) { alert('Tidak ada kwitansi Cash yang belum disetor pada tanggal ' + ymd); return; }
+      openCashDepositModalWithList(list);
+    }
+
+    function openCashDepositModalFromSelection() {
+      if (!hasPosPerm('kas_loket', 'c')) { alert('Akun Anda tidak memiliki hak Mengajukan Setoran Kas.'); return; }
+      const list = getUndepositedCashTrxListPosUI().filter(t => kasLoketSelectedIds.has(String(t.ID_Transaksi)));
+      if (!list.length) { alert('Centang minimal 1 kwitansi Cash terlebih dahulu.'); return; }
+      openCashDepositModalWithList(list);
+    }
+
+    function openCashDepositModalWithList(trxList) {
+      pendingDepositTrxList = trxList.slice();
+      const total = trxList.reduce((a, b) => a + Number(b.Total_Bayar || 0), 0);
+      const dates = trxList.map(t => normalizeTrxDatePosUI(t.Tanggal_Bayar)).filter(Boolean).sort();
+      const pMulai = dates[0] || '';
+      const pSelesai = dates[dates.length - 1] || pMulai;
+
+      document.getElementById('cdModalSummaryMeta').innerText = `${trxList.length} kwitansi Cash • Periode ${pMulai}${pSelesai !== pMulai ? ' s/d ' + pSelesai : ''}`;
+      document.getElementById('cdModalTotalNom').innerText = formatRp(total);
+      document.getElementById('cdModalTrxCount').innerText = trxList.length;
+      document.getElementById('cdTglSetoran').value = typeof todayIsoWibPos_ === 'function' ? todayIsoWibPos_() : new Date().toISOString().slice(0, 10);
+      document.getElementById('cdPenyetor').value = posState.user?.Nama_Lengkap || posState.user?.Username || 'Kasir POS';
+      document.getElementById('cdNoRef').value = '';
+      document.getElementById('cdCatatan').value = '';
+
+      const dstSel = document.getElementById('cdTujuanAkun');
+      const bankOpts = String(posState.settings?.BANK_ACCOUNTS || '').split('|').map(s => s.trim()).filter(Boolean);
+      const opts = [{ id: 'ACC-KAS-BEN', label: 'Kas Tunai Bendahara Yayasan' }];
+      bankOpts.forEach((bName, i) => {
+        const lower = bName.toLowerCase();
+        let guessId = 'BANK-' + (i + 1);
+        if (lower.indexOf('bsi') >= 0) guessId = 'ACC-BSI';
+        else if (lower.indexOf('bca') >= 0) guessId = 'ACC-BCA';
+        else if (lower.indexOf('mandiri') >= 0) guessId = 'ACC-MANDIRI';
+        else if (lower.indexOf('bri') >= 0) guessId = 'ACC-BRI';
+        opts.push({ id: guessId, label: bName });
+      });
+      dstSel.innerHTML = opts.map(o => `<option value="${escHtml(o.id)}">${escHtml(o.label)}</option>`).join('');
+
+      document.getElementById('cdModalTrxPreview').innerHTML = trxList.map(t => `
+        <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-0">
+          <div class="truncate"><strong>${escHtml(t.No_Kwitansi)}</strong> &bull; ${escHtml(t.Nama_Siswa)} (${escHtml(normalizeTrxDatePosUI(t.Tanggal_Bayar))})</div>
+          <div class="font-extrabold text-emerald-800 shrink-0">${formatRp(t.Total_Bayar)}</div>
+        </div>
+      `).join('');
+
+      openModal('cashDepositModal');
+    }
+
+    async function submitCashDepositModal(e) {
+      e.preventDefault();
+      if (!hasPosPerm('kas_loket', 'c')) { alert('Akun Anda tidak memiliki hak Mengajukan Setoran Kas.'); return; }
+      if (!pendingDepositTrxList.length) return;
+      const btn = document.getElementById('btnConfirmCashDeposit');
+      const oldTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Mengirim...'; }
+      try {
+        const dstSel = document.getElementById('cdTujuanAkun');
+        const dstId = dstSel.value;
+        const dstName = dstSel.options[dstSel.selectedIndex]?.textContent || dstId;
+        const dates = pendingDepositTrxList.map(t => normalizeTrxDatePosUI(t.Tanggal_Bayar)).filter(Boolean).sort();
+        const res = await callPosApi('createCashDepositBatch', [{
+          trxIds: pendingDepositTrxList.map(t => t.ID_Transaksi),
+          Tanggal_Setoran: document.getElementById('cdTglSetoran').value,
+          Periode_Mulai: dates[0] || '',
+          Periode_Selesai: dates[dates.length - 1] || '',
+          ID_Akun_Tujuan: dstId,
+          Nama_Akun_Tujuan: dstName,
+          No_Ref_Setor: document.getElementById('cdNoRef').value.trim(),
+          Kasir_Penyetor: document.getElementById('cdPenyetor').value.trim(),
+          Catatan: document.getElementById('cdCatatan').value.trim(),
+          actor: posState.user?.Nama_Lengkap || posState.user?.Username || 'Kasir'
+        }]);
+        if (Array.isArray(res.setoranKas)) posState.setoranKas = res.setoranKas;
+        pendingDepositTrxList.forEach(t => kasLoketSelectedIds.delete(String(t.ID_Transaksi)));
+        const submittedIds = new Set(pendingDepositTrxList.map(t => String(t.ID_Transaksi)));
+        posState.undepositedCashTransactions = (posState.undepositedCashTransactions || []).filter(t => !submittedIds.has(String(t.ID_Transaksi)));
+        closeModal('cashDepositModal');
+        kasLoketTab = 'riwayat';
+        renderKasLoketView();
+        updateKasLoketNavBadge();
+        alert(`Setoran ${res.batch?.No_Setoran || ''} (${pendingDepositTrxList.length} kwitansi Cash) berhasil diajukan & siap diverifikasi oleh Keuangan.`);
+        if (res.batch?.ID_Setoran) openDepositBatchDetailModal(res.batch.ID_Setoran);
+      } catch (err) {
+        alert(err.message || err);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = oldTxt || 'Kirim Setoran ke Keuangan'; }
+      }
+    }
+
+    async function cancelCashDepositBatchUI(idSetoran) {
+      if (!hasPosPerm('kas_loket', 'd')) { alert('Akun Anda tidak memiliki hak Membatalkan Batch Setoran.'); return; }
+      const reason = prompt('Alasan membatalkan pengajuan setoran kas ini:');
+      if (reason === null) return;
+      try {
+        const res = await callPosApi('cancelCashDepositBatch', [idSetoran, reason || 'Dibatalkan kasir', posState.user?.Nama_Lengkap || posState.user?.Username || 'Kasir']);
+        if (Array.isArray(res.setoranKas)) posState.setoranKas = res.setoranKas;
+        await ensurePosSecondaryLoaded();
+        await reloadPosData(false, false);
+        renderKasLoketView();
+        alert('Pengajuan setoran berhasil dibatalkan dan kwitansi Cash kembali tersedia di daftar belum disetor.');
+      } catch (err) { alert(err.message || err); }
+    }
+
+    function openDepositBatchDetailModal(idSetoran) {
+      const b = (posState.setoranKas || []).find(x => x.ID_Setoran === idSetoran);
+      if (!b) return;
+      const allById = {};
+      (posState.transactions || []).forEach(t => { allById[String(t.ID_Transaksi)] = t; });
+      (posState.undepositedCashTransactions || []).forEach(t => { allById[String(t.ID_Transaksi)] = t; });
+      const ids = Array.isArray(b.ID_Transaksi_List) ? b.ID_Transaksi_List : (() => { try { return JSON.parse(b.ID_Transaksi_JSON || '[]'); } catch (e) { return []; } })();
+      const kws = Array.isArray(b.No_Kwitansi_List) ? b.No_Kwitansi_List : (() => { try { return JSON.parse(b.No_Kwitansi_JSON || '[]'); } catch (e) { return []; } })();
+
+      const lembaga = posState.settings?.NAMA_LEMBAGA || 'YAYASAN ISLAM AL QALAM AMANAH UMMAT';
+      const alamat = posState.settings?.ALAMAT_LEMBAGA || 'Divisi Keuangan & Pembayaran Siswa';
+      const logoUrl = String(posState.settings?.LOGO_STRUK_URL || '').trim() || 'logo.png';
+
+      const rowsHtml = ids.map((id, idx) => {
+        const t = allById[String(id)];
+        return `
+          <tr class="border-b border-slate-100">
+            <td class="py-1.5 px-2 text-slate-500">${idx + 1}</td>
+            <td class="py-1.5 px-2 font-mono font-bold text-slate-800">${escHtml(t ? t.No_Kwitansi : (kws[idx] || id))}</td>
+            <td class="py-1.5 px-2">${escHtml(t ? normalizeTrxDatePosUI(t.Tanggal_Bayar) : '-')}</td>
+            <td class="py-1.5 px-2">${escHtml(t ? `${t.Nama_Siswa} (${t.Unit_Sekolah || '-'})` : 'Kwitansi POS')}</td>
+            <td class="py-1.5 px-2 text-right font-bold">${t ? formatRp(t.Total_Bayar) : '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('printDepositArea').innerHTML = `
+        <div class="flex items-center justify-center gap-3 border-b-2 border-dashed border-slate-300 pb-3">
+          <img src="${escHtml(logoUrl)}" onerror="this.style.display='none'" alt="Logo" class="h-14 w-auto max-w-[84px] object-contain shrink-0">
+          <div class="text-center">
+            <div class="font-extrabold text-sm tracking-wide text-emerald-950 uppercase">${escHtml(lembaga)}</div>
+            <div class="text-[11px] text-slate-500">${escHtml(alamat)}</div>
+            <div class="inline-block mt-1 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-[10px]">BERITA ACARA SETORAN KAS LOKET (TUNAI)</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px] border-b border-dashed border-slate-300 pb-3">
+          <div>
+            <div>No. Setoran: <strong class="font-mono">${escHtml(b.No_Setoran)}</strong></div>
+            <div>Tanggal Setor: <strong>${escHtml(b.Tanggal_Setoran)}</strong></div>
+            <div>Periode Kwitansi: <strong>${escHtml(b.Periode_Mulai)} s/d ${escHtml(b.Periode_Selesai)}</strong></div>
+          </div>
+          <div class="text-right">
+            <div>Tujuan Akun: <strong>${escHtml(b.Nama_Akun_Tujuan)}</strong></div>
+            <div>No. Ref/Slip: <strong>${escHtml(b.No_Ref_Setor || '-')}</strong></div>
+            <div>Status: <strong>${escHtml(b.Status_Setoran)}</strong> ${b.No_Bukti_Keu ? `(${escHtml(b.No_Bukti_Keu)})` : ''}</div>
+          </div>
+        </div>
+        <table class="w-full text-[11px] text-left">
+          <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-[10px]">
+            <tr>
+              <th class="py-1.5 px-2">#</th>
+              <th class="py-1.5 px-2">No. Kwitansi</th>
+              <th class="py-1.5 px-2">Tanggal</th>
+              <th class="py-1.5 px-2">Siswa &amp; Unit</th>
+              <th class="py-1.5 px-2 text-right">Nominal Cash</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+          <tfoot>
+            <tr class="border-t-2 border-slate-900 font-extrabold text-sm">
+              <td colspan="4" class="py-2 px-2">TOTAL SETORAN TUNAI (${b.Jumlah_Kwitansi} Kwitansi)</td>
+              <td class="py-2 px-2 text-right text-emerald-800">${formatRp(b.Total_Nominal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        ${b.Catatan ? `<div class="text-[11px] text-slate-600">Catatan: ${escHtml(b.Catatan)}</div>` : ''}
+        <div class="grid grid-cols-2 gap-6 pt-6 text-center text-[11px]">
+          <div>
+            <div class="text-slate-500">Yang Menyerahkan (Kasir Loket)</div>
+            <div class="h-14"></div>
+            <div class="font-extrabold border-t border-slate-400 inline-block px-6 pt-1">${escHtml(b.Kasir_Penyetor)}</div>
+          </div>
+          <div>
+            <div class="text-slate-500">Penerima / Verifikator Keuangan</div>
+            <div class="h-14"></div>
+            <div class="font-extrabold border-t border-slate-400 inline-block px-6 pt-1">${escHtml(b.Diverifikasi_Oleh || 'Bagian Keuangan Yayasan')}</div>
+          </div>
+        </div>
+      `;
+      openModal('depositPrintModal');
+    }
+
+    function printDepositBeritaAcara() {
+      document.body.classList.add('printing-deposit');
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => document.body.classList.remove('printing-deposit'), 500);
+      }, 50);
     }
 
     async function deletePosUserUI(id) {
