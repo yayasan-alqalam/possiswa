@@ -6389,15 +6389,20 @@
       switchOpeningBalanceInputMode('SISWA');
       filterOpeningBalanceStudents();
       syncOpeningBalanceDefaultTitle();
+      const canObCreate = hasPosPerm('receivables:unpaid', 'c');
+      document.getElementById('obTabBtnManual')?.classList.toggle('hidden', !canObCreate);
+      document.getElementById('obTabBtnExcel')?.classList.toggle('hidden', !canObCreate);
       renderOpeningBalanceQueue();
       renderOpeningBalanceSavedList();
-      switchOpeningBalanceTab(initialTab || 'MANUAL');
+      const targetObTab = (!canObCreate || initialTab === 'SAVED') ? 'SAVED' : (initialTab || 'MANUAL');
+      switchOpeningBalanceTab(targetObTab);
       openModal('openingBalanceModal');
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     function switchOpeningBalanceTab(mode) {
-      obActiveTab = (mode === 'EXCEL' || mode === 'SAVED') ? mode : 'MANUAL';
+      const canObCreate = hasPosPerm('receivables:unpaid', 'c');
+      obActiveTab = (!canObCreate) ? 'SAVED' : ((mode === 'EXCEL' || mode === 'SAVED') ? mode : 'MANUAL');
       const mBtn = document.getElementById('obTabBtnManual');
       const eBtn = document.getElementById('obTabBtnExcel');
       const sBtn = document.getElementById('obTabBtnSaved');
@@ -6408,8 +6413,8 @@
       const saveBtn = document.getElementById('btnSaveOpeningBalances');
 
       const idleCls = 'px-3 py-1.5 rounded-lg text-slate-600 font-bold';
-      mBtn.className = obActiveTab === 'MANUAL' ? 'px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold' : idleCls;
-      eBtn.className = obActiveTab === 'EXCEL' ? 'px-3 py-1.5 rounded-lg bg-sky-700 text-white font-bold' : idleCls;
+      mBtn.className = (obActiveTab === 'MANUAL' ? 'px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold' : idleCls) + (canObCreate ? '' : ' hidden');
+      eBtn.className = (obActiveTab === 'EXCEL' ? 'px-3 py-1.5 rounded-lg bg-sky-700 text-white font-bold' : idleCls) + (canObCreate ? '' : ' hidden');
       if (sBtn) sBtn.className = obActiveTab === 'SAVED' ? 'px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold' : idleCls;
 
       mDiv.classList.toggle('hidden', obActiveTab !== 'MANUAL');
@@ -6491,10 +6496,10 @@
             <td class="py-1.5 px-2.5 text-right font-extrabold text-rose-700">${formatRp(i.Sisa_Piutang)}</td>
             <td class="py-1.5 px-2.5 text-center"><span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold ${badgeCls}">${escHtml(i.Status_Tagihan)}</span></td>
             <td class="py-1.5 px-2.5 text-center whitespace-nowrap space-x-1">
-              ${Number(i.Sisa_Piutang || 0) > 0
+              ${Number(i.Sisa_Piutang || 0) > 0 && (hasPosPerm('pos', 'c') || hasPosPerm('receivables:unpaid', 'c'))
                 ? `<button type="button" onclick="closeModal('openingBalanceModal'); jumpToPosForStudent('${escHtml(i.ID_Siswa)}')" class="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold hover:bg-emerald-800">Bayar</button>`
                 : ''}
-              ${Number(i.Total_Dibayar || 0) === 0
+              ${Number(i.Total_Dibayar || 0) === 0 && hasPosPerm('receivables:unpaid', 'd')
                 ? `<button type="button" onclick="deleteOpeningBalanceSavedUI('${escHtml(i.ID_Tagihan)}')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold hover:bg-rose-100">Hapus</button>`
                 : ''}
             </td>
@@ -6504,6 +6509,10 @@
     }
 
     async function deleteOpeningBalanceSavedUI(idTagihan) {
+      if (!hasPosPerm('receivables:unpaid', 'd')) {
+        alert('Akun Anda tidak memiliki hak Hapus Saldo Awal / Tagihan.');
+        return;
+      }
       if (!confirm('Hapus saldo awal tersimpan ini?')) return;
       try {
         await callPosApi('deleteInvoiceRecord', [idTagihan]);
@@ -8368,6 +8377,7 @@
     }
 
     async function deleteKolomSkemaUI() {
+      if (!hasPosPerm('schemes:tarif', 'd')) { alert('Akun Anda tidak memiliki hak Hapus Skema Biaya.'); return; }
       const id = document.getElementById('kolomId').value;
       if (!id) return;
       if (!confirm('Hapus kolom skema biaya ini beserta tarifnya pada Tahun Ajaran terpilih?')) return;
@@ -10033,7 +10043,7 @@
       { key: 'pos', label: 'POS Kasir Pembayaran', group: 'Side Menu', ops: 'CR' },
       { key: 'pos_spmb:dash', label: 'POS SPMB • Dashboard Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
       { key: 'pos_spmb:kasir', label: 'POS SPMB • Kasir Daftar Ulang', group: 'Sub-Side Menu', parent: 'pos_spmb', ops: 'CR' },
-      { key: 'receivables:unpaid', label: 'Kartu Piutang • Tab Sisa Tagihan & Bayar', group: 'Side & Tab Menu', parent: 'receivables', ops: 'CRUD' },
+      { key: 'receivables:unpaid', label: 'Kartu Piutang • Tab Sisa Tagihan, Saldo Awal & Bayar', group: 'Side & Tab Menu', parent: 'receivables', ops: 'CRUD' },
       { key: 'receivables:history', label: 'Kartu Piutang • Tab Riwayat & WA Struk', group: 'Tab Menu', parent: 'receivables', ops: 'CR' },
       { key: 'generate', label: 'Generate Tagihan', group: 'Side Menu', ops: 'CRU' },
       { key: 'schemes:tarif', label: 'Master Skema • Harga Skema Biaya (Salin/Hapus TA)', group: 'Sub-Side Menu', parent: 'schemes', ops: 'CRUD' },
