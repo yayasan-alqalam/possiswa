@@ -625,15 +625,32 @@
               <div id="recStudentHeroCard" class="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-teal-50 p-3 flex flex-wrap items-center justify-between gap-3"></div>
 
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-                <div class="lg:col-span-8 space-y-2">
-                  <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-                    <div class="text-[11px] font-bold text-slate-600">Klik nama skema biaya untuk membuka/menutup rincian bulan atau gunakan tombol pilih bayar per skema.</div>
-                    <div class="flex items-center gap-1.5 text-[10px]">
-                      <button type="button" onclick="toggleAllRecGroups(true)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">Buka Semua</button>
-                      <button type="button" onclick="toggleAllRecGroups(false)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">Tutup Semua</button>
+                <div class="lg:col-span-8 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm">
+                    <div class="grid grid-cols-2 gap-1.5 flex-1 text-[11px]">
+                      <button type="button" id="recDetailTabBtnUnpaid" onclick="switchRecDetailSubTab('UNPAID')" class="py-2 px-3 rounded-xl bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-1.5 transition">
+                        <span>Sisa Tagihan Aktif</span>
+                        <span id="recDetailTabUnpaidCount" class="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px]">0</span>
+                      </button>
+                      <button type="button" id="recDetailTabBtnHistory" onclick="switchRecDetailSubTab('HISTORY')" class="py-2 px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold flex items-center justify-center gap-1.5 transition">
+                        <span>Riwayat Pembayaran</span>
+                        <span id="recDetailTabHistoryCount" class="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">0</span>
+                      </button>
                     </div>
                   </div>
-                  <div id="recSchemeGroupsContainer" class="space-y-2"></div>
+
+                  <div id="recUnpaidTabBody" class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div class="text-[11px] font-bold text-slate-600">Klik nama skema biaya untuk membuka/menutup rincian bulan atau gunakan tombol pilih bayar per skema.</div>
+                      <div class="flex items-center gap-1.5 text-[10px]">
+                        <button type="button" onclick="toggleAllRecGroups(true)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">Buka Semua</button>
+                        <button type="button" onclick="toggleAllRecGroups(false)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">Tutup Semua</button>
+                      </div>
+                    </div>
+                    <div id="recSchemeGroupsContainer" class="space-y-2"></div>
+                  </div>
+
+                  <div id="recHistoryTabBody" class="hidden space-y-3"></div>
                 </div>
 
                 <div class="lg:col-span-4 bg-slate-50/80 rounded-2xl border border-slate-200 p-3 space-y-2.5 lg:sticky lg:top-3">
@@ -2301,6 +2318,8 @@
     let recExpandedGroups = {};
     let recQuickPayAlloc = {};
     let recQuickPayMethod = 'Cash';
+    let recDetailSubTab = 'UNPAID'; // 'UNPAID' | 'HISTORY'
+    let recHistoryTaScope = 'ACTIVE'; // 'ACTIVE' | 'ALL'
     let dashDueScope = 'DUE'; // 'DUE' | 'ALL_TA'
     let genMode = 'BULANAN';
     let schemeSubTab = 'tarif';
@@ -5379,6 +5398,8 @@
       recExpandedGroups = {};
       recQuickPayAlloc = {};
       recQuickPayMethod = 'Cash';
+      recDetailSubTab = 'UNPAID';
+      recHistoryTaScope = 'ACTIVE';
       const qInp = document.getElementById('recQuickAmountInput');
       if (qInp) qInp.value = '';
       const tRef = document.getElementById('recQuickTransferRef');
@@ -5581,6 +5602,229 @@
       if (btnEl) btnEl.title = `Daftar Saldo Awal TA Lalu: ${list.length} item • Sisa ${formatRp(totalSisa)}`;
     }
 
+    function switchRecDetailSubTab(tab) {
+      recDetailSubTab = (tab === 'HISTORY') ? 'HISTORY' : 'UNPAID';
+      const bU = document.getElementById('recDetailTabBtnUnpaid');
+      const bH = document.getElementById('recDetailTabBtnHistory');
+      const pU = document.getElementById('recUnpaidTabBody');
+      const pH = document.getElementById('recHistoryTabBody');
+      const onCls = 'py-2 px-3 rounded-xl bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-1.5 transition shadow-sm';
+      const offCls = 'py-2 px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold flex items-center justify-center gap-1.5 transition';
+      if (bU) bU.className = recDetailSubTab === 'UNPAID' ? onCls : offCls;
+      if (bH) bH.className = recDetailSubTab === 'HISTORY' ? onCls : offCls;
+      if (pU) pU.classList.toggle('hidden', recDetailSubTab !== 'UNPAID');
+      if (pH) pH.classList.toggle('hidden', recDetailSubTab !== 'HISTORY');
+      if (recDetailSubTab === 'HISTORY') renderRecStudentHistoryTab();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function setRecHistoryTaScope(scope) {
+      recHistoryTaScope = (scope === 'ALL') ? 'ALL' : 'ACTIVE';
+      renderRecStudentHistoryTab();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function getStudentAllTransactionsPos(studentId, nis, taFilterOpt) {
+      const sid = String(studentId || '').trim();
+      const sNis = String(nis || '').trim();
+      return (posState.transactions || []).filter(t => {
+        const matchSt = (sid && String(t.ID_Siswa || '').trim() === sid) || (sNis && String(t.NIS || '').trim() === sNis);
+        if (!matchSt) return false;
+        if (taFilterOpt && taFilterOpt !== 'ALL' && String(t.Tahun_Ajaran || '').trim() !== taFilterOpt) return false;
+        return true;
+      }).sort((a, b) => {
+        const dCmp = String(b.Tanggal_Bayar || '').localeCompare(String(a.Tanggal_Bayar || ''));
+        if (dCmp !== 0) return dCmp;
+        return String(b.No_Kwitansi || b.ID_Transaksi || '').localeCompare(String(a.No_Kwitansi || a.ID_Transaksi || ''));
+      });
+    }
+
+    function getStudentAllInvoicesPos(studentId, nis, taFilterOpt) {
+      const sid = String(studentId || '').trim();
+      const sNis = String(nis || '').trim();
+      return (posState.invoices || []).filter(i => {
+        const matchSt = (sid && String(i.ID_Siswa || '').trim() === sid) || (sNis && String(i.NIS || '').trim() === sNis);
+        if (!matchSt) return false;
+        if (taFilterOpt && taFilterOpt !== 'ALL' && String(i.Tahun_Ajaran || '').trim() !== taFilterOpt) return false;
+        return true;
+      });
+    }
+
+    function renderRecStudentHistoryTab() {
+      const box = document.getElementById('recHistoryTabBody');
+      if (!box || !recSelectedStudentId) return;
+
+      const st = findPosStudentById(recSelectedStudentId);
+      const nis = st?.NIS || '';
+      const globalTa = document.getElementById('globalTaFilter')?.value || 'ALL';
+      const targetTa = (recHistoryTaScope === 'ACTIVE')
+        ? (globalTa !== 'ALL' ? globalTa : (posState.activeTA || '2026/2027'))
+        : 'ALL';
+
+      const allStuInvs = getStudentAllInvoicesPos(recSelectedStudentId, nis, targetTa);
+      const trxs = getStudentAllTransactionsPos(recSelectedStudentId, nis, targetTa);
+      const activePaidTotal = trxs
+        .filter(t => String(t.Status_Transaksi || 'Aktif').trim().toUpperCase() !== 'VOID')
+        .reduce((s, t) => s + (Number(t.Total_Bayar) || 0), 0);
+
+      // Matriks Lunas per Bulan (untuk tagihan bulanan) & Status Tagihan Tahunan
+      const monthlyGroupsMap = new Map();
+      const nonMonthlyInvs = [];
+      allStuInvs.forEach(inv => {
+        const per = String(inv.Periode_Bulan || '').trim();
+        const ymMatch = per.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+        if (ymMatch && per !== 'SALDO_AWAL') {
+          const ymKey = `${ymMatch[1]}-${ymMatch[2]}`;
+          const kat = String(inv.Kategori_Biaya || 'SPP').toUpperCase();
+          const title = String(inv.Nama_Tagihan || kat).trim();
+          const gKey = `${inv.Tahun_Ajaran || ''}|${kat}|${title}`;
+          if (!monthlyGroupsMap.has(gKey)) {
+            monthlyGroupsMap.set(gKey, { ta: inv.Tahun_Ajaran || (posState.activeTA || '2026/2027'), kat, title, byMonthKey: {} });
+          }
+          monthlyGroupsMap.get(gKey).byMonthKey[ymMatch[2]] = { ymKey, inv };
+        } else {
+          nonMonthlyInvs.push(inv);
+        }
+      });
+
+      const academicMonthOrder = [
+        { key: '07', short: 'Jul' }, { key: '08', short: 'Agu' }, { key: '09', short: 'Sep' },
+        { key: '10', short: 'Okt' }, { key: '11', short: 'Nov' }, { key: '12', short: 'Des' },
+        { key: '01', short: 'Jan' }, { key: '02', short: 'Feb' }, { key: '03', short: 'Mar' },
+        { key: '04', short: 'Apr' }, { key: '05', short: 'Mei' }, { key: '06', short: 'Jun' }
+      ];
+
+      const monthlyMatrixHtml = Array.from(monthlyGroupsMap.values()).map(grp => {
+        let lunasCnt = 0;
+        let totalCnt = 0;
+        const cells = academicMonthOrder.map(m => {
+          const hit = grp.byMonthKey[m.key];
+          if (!hit) {
+            return `<div class="rounded-lg border border-slate-200 bg-slate-50 px-1 py-1.5 text-center text-slate-300"><div class="text-[9px] font-bold">${m.short}</div><div class="text-[10px] font-extrabold">&mdash;</div></div>`;
+          }
+          totalCnt++;
+          const inv = hit.inv;
+          const sisa = Number(inv.Sisa_Piutang) || 0;
+          const paid = Number(inv.Total_Dibayar) || 0;
+          const isLunas = inv.Status_Tagihan === 'Lunas' || sisa <= 0;
+          const isSebagian = !isLunas && paid > 0;
+          if (isLunas) lunasCnt++;
+          const cls = isLunas
+            ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+            : (isSebagian ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-rose-200 bg-rose-50/70 text-rose-800');
+          const icon = isLunas ? '&#10003;' : (isSebagian ? '&#9680;' : '!');
+          const tip = `${inv.Label_Periode}: Netto ${formatRp(inv.Nominal_Netto)} | Terbayar ${formatRp(paid)} | Sisa ${formatRp(sisa)}`;
+          return `<div title="${escHtml(tip)}" class="rounded-lg border ${cls} px-1 py-1.5 text-center cursor-help"><div class="text-[9px] font-bold">${m.short}</div><div class="text-[10px] font-extrabold leading-tight">${icon}</div></div>`;
+        }).join('');
+        return `
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span class="font-extrabold text-slate-800">${escHtml(grp.title)} <span class="text-[10px] font-semibold text-slate-500">(TA ${escHtml(grp.ta)})</span></span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${lunasCnt} / ${totalCnt} bulan lunas</span>
+            </div>
+            <div class="grid grid-cols-6 sm:grid-cols-12 gap-1">${cells}</div>
+          </div>
+        `;
+      }).join('');
+
+      const nonMonthlyHtml = nonMonthlyInvs.length ? `
+        <div class="pt-2 border-t border-slate-100 space-y-1.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">Status Biaya Tahunan / Lainnya</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${nonMonthlyInvs.map(inv => {
+              const sisa = Number(inv.Sisa_Piutang) || 0;
+              const paid = Number(inv.Total_Dibayar) || 0;
+              const isLunas = inv.Status_Tagihan === 'Lunas' || sisa <= 0;
+              const isSebagian = !isLunas && paid > 0;
+              const cls = isLunas
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : (isSebagian ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-rose-200 bg-rose-50 text-rose-900');
+              const stLabel = isLunas ? 'Lunas &#10003;' : (isSebagian ? `Cicil • Sisa ${formatRp(sisa)}` : `Belum • ${formatRp(sisa)}`);
+              const title = inv.Periode_Bulan === 'SALDO_AWAL' ? `Saldo Awal (${inv.Label_Periode})` : `${inv.Nama_Tagihan} (${inv.Label_Periode})`;
+              return `<div class="px-2.5 py-1 rounded-xl border ${cls} text-[10px] font-bold">${escHtml(title)}: <span class="font-extrabold">${stLabel}</span></div>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const trxListHtml = trxs.length ? trxs.map(t => {
+        const isVoid = String(t.Status_Transaksi || 'Aktif').trim().toUpperCase() === 'VOID';
+        const details = (posState.transactionDetails || []).filter(d => d.ID_Transaksi === t.ID_Transaksi);
+        const metodeFull = `${t.Metode_Bayar || 'Cash'}${t.Metode_Bayar === 'Transfer Bank' && t.Bank_Rekening ? ' • ' + t.Bank_Rekening : ''}${t.No_Ref_Transfer ? ' (' + t.No_Ref_Transfer + ')' : ''}`;
+        const itemsHtml = details.length
+          ? details.map(d => {
+              const sisaD = Number(d.Sisa_Setelah_Bayar) || 0;
+              return `
+                <div class="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-100 last:border-0">
+                  <div class="min-w-0">
+                    <span class="font-semibold text-slate-800">${escHtml(d.Nama_Tagihan || '-')}</span>
+                    <span class="text-slate-500">(${escHtml(d.Label_Periode || '-')})</span>
+                    <span class="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold ${sisaD === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${sisaD === 0 ? 'LUNAS' : 'Sisa ' + formatRp(sisaD)}</span>
+                  </div>
+                  <span class="font-bold text-slate-800 whitespace-nowrap">${formatRp(d.Nominal_Bayar)}</span>
+                </div>
+              `;
+            }).join('')
+          : `<div class="text-[11px] text-slate-600 py-1">${escHtml(t.Ringkasan_Item || '-')}</div>`;
+
+        return `
+          <div class="rounded-2xl border ${isVoid ? 'border-slate-200 bg-slate-50 opacity-75' : 'border-slate-200 bg-white'} p-3 shadow-sm space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-mono font-extrabold text-xs text-slate-900">${escHtml(t.No_Kwitansi || t.ID_Transaksi)}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${isVoid ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${isVoid ? 'VOID / BATAL' : 'SAH'}</span>
+                  <span class="text-[10px] text-slate-500 font-semibold">TA ${escHtml(t.Tahun_Ajaran || '-')}</span>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${escHtml(t.Tanggal_Bayar || '-')} &bull; ${escHtml(metodeFull)} &bull; Kasir: ${escHtml(t.Kasir || '-')}</div>
+                ${t.Catatan ? `<div class="text-[10px] italic text-slate-500 mt-0.5">Catatan: ${escHtml(t.Catatan)}</div>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div class="text-right mr-1">
+                  <div class="text-[9px] text-slate-400 uppercase font-bold">Total Bayar</div>
+                  <div class="font-extrabold text-xs ${isVoid ? 'line-through text-slate-400' : 'text-emerald-700'}">${formatRp(t.Total_Bayar)}</div>
+                </div>
+                <button type="button" onclick="openReceiptModalByTrxId('${escHtml(t.ID_Transaksi)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[10px] flex items-center gap-1">
+                  <i data-lucide="printer" class="w-3 h-3"></i>
+                  <span>Struk</span>
+                </button>
+                ${!isVoid ? `
+                  <button type="button" onclick="sendReceiptWhatsApp('${escHtml(t.ID_Transaksi)}')" class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white font-bold text-[10px] flex items-center gap-1">
+                    <i data-lucide="message-circle" class="w-3 h-3"></i>
+                    <span>Kirim WA</span>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+            <div class="bg-slate-50/70 rounded-xl px-2.5 py-1.5">${itemsHtml}</div>
+          </div>
+        `;
+      }).join('') : `<div class="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-400">Belum ada transaksi pembayaran tercatat untuk siswa ini pada filter TA terpilih.</div>`;
+
+      box.innerHTML = `
+        <div class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div>
+              <div class="font-extrabold text-xs text-slate-900">Matriks Status Tagihan Siswa</div>
+              <div class="text-[10px] text-slate-500">Hijau (&#10003;) = Lunas &bull; Kuning (&#9680;) = Cicilan &bull; Merah (!) = Belum Bayar</div>
+            </div>
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[10px] font-bold">
+              <button type="button" onclick="setRecHistoryTaScope('ACTIVE')" class="px-2.5 py-1 rounded-lg ${recHistoryTaScope === 'ACTIVE' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">TA ${escHtml(globalTa !== 'ALL' ? globalTa : (posState.activeTA || 'Aktif'))}</button>
+              <button type="button" onclick="setRecHistoryTaScope('ALL')" class="px-2.5 py-1 rounded-lg ${recHistoryTaScope === 'ALL' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">Semua TA</button>
+            </div>
+          </div>
+          ${monthlyMatrixHtml || '<div class="text-[11px] text-slate-400">Belum ada tagihan bulanan pada filter TA ini.</div>'}
+          ${nonMonthlyHtml}
+        </div>
+
+        <div class="flex items-center justify-between px-1">
+          <div class="font-extrabold text-xs text-slate-800">Riwayat Kwitansi Pembayaran (${trxs.length} transaksi)</div>
+          <div class="text-[11px] font-extrabold text-emerald-700">Total Masuk (Sah): ${formatRp(activePaidTotal)}</div>
+        </div>
+        <div class="space-y-2">${trxListHtml}</div>
+      `;
+    }
+
     function renderReceivablesStudentDetail() {
       const heroEl = document.getElementById('recStudentHeroCard');
       const groupsEl = document.getElementById('recSchemeGroupsContainer');
@@ -5596,10 +5840,9 @@
       const kls = `${st?.Tingkat_Kelas || sample.Tingkat_Kelas || ''} ${st?.Rombel || sample.Rombel || ''}`.trim();
       const isAlm = String(recSelectedStudentId || '').indexOf('ALM-') === 0 || String(kls).toLowerCase().indexOf('alumni') >= 0;
 
-      const bruto = items.reduce((s, i) => s + (Number(i.Nominal_Bruto) || 0), 0);
-      const diskon = items.reduce((s, i) => s + (Number(i.Diskon_Nominal) || 0), 0);
-      const netto = items.reduce((s, i) => s + (Number(i.Nominal_Netto) || 0), 0);
-      const terbayar = items.reduce((s, i) => s + (Number(i.Total_Dibayar) || 0), 0);
+      const fullStuInvs = getStudentAllInvoicesPos(recSelectedStudentId, st?.NIS || sample.NIS || '', document.getElementById('globalTaFilter')?.value || 'ALL');
+      const fullNetto = fullStuInvs.reduce((s, i) => s + (Number(i.Nominal_Netto) || 0), 0);
+      const fullTerbayar = fullStuInvs.reduce((s, i) => s + (Number(i.Total_Dibayar) || 0), 0);
       const sisa = items.reduce((s, i) => s + (Number(i.Sisa_Piutang) || 0), 0);
       const dueScope = document.getElementById('recDueFilter')?.value || 'DUE';
       const curYm = getCurrentSystemYmPos();
@@ -5607,6 +5850,12 @@
         ? getCashierAndReceivableInvoices().filter(i => i.ID_Siswa === recSelectedStudentId && i.Sisa_Piutang > 0 && !isInvoiceDueUpToCurrentMonth(i, curYm))
         : [];
       const futureSisaStudent = futureItemsForStudent.reduce((s, i) => s + (Number(i.Sisa_Piutang) || 0), 0);
+      const stuTrxCount = getStudentAllTransactionsPos(recSelectedStudentId, st?.NIS || sample.NIS || '', 'ALL').length;
+
+      const uBadge = document.getElementById('recDetailTabUnpaidCount');
+      const hBadge = document.getElementById('recDetailTabHistoryCount');
+      if (uBadge) uBadge.textContent = String(items.length);
+      if (hBadge) hBadge.textContent = String(stuTrxCount);
 
       heroEl.innerHTML = `
         <div class="flex items-start gap-2.5 min-w-0">
@@ -5625,11 +5874,10 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-[11px]">
-          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5">
-            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Bruto</div><div class="font-bold text-slate-700">${formatRp(bruto)}</div></div>
-            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Diskon</div><div class="font-bold text-emerald-700">${diskon > 0 ? '-' + formatRp(diskon) : '-'}</div></div>
-            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Terbayar</div><div class="font-bold text-emerald-700">${formatRp(terbayar)}</div></div>
-            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Sisa Piutang</div><div class="font-extrabold text-rose-600">${formatRp(sisa)}</div></div>
+          <div class="grid grid-cols-3 gap-2.5 bg-white border border-emerald-200 rounded-xl px-3 py-1.5">
+            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Total Tagihan</div><div class="font-bold text-slate-800">${formatRp(fullNetto)}</div></div>
+            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Sudah Dibayar</div><div class="font-bold text-emerald-700">${formatRp(fullTerbayar)}</div></div>
+            <div><div class="text-[9px] text-slate-400 uppercase font-bold">Sisa Terfilter</div><div class="font-extrabold text-rose-600">${formatRp(sisa)}</div></div>
           </div>
           <button type="button" onclick="jumpToPosForStudent('${escHtml(recSelectedStudentId)}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] whitespace-nowrap">Buka di Kasir Utama &rsaquo;</button>
         </div>
@@ -5722,6 +5970,7 @@
 
       setRecQuickPaymentMethod(recQuickPayMethod);
       renderRecQuickCartOnly();
+      switchRecDetailSubTab(recDetailSubTab);
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
