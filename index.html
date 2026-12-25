@@ -8552,9 +8552,15 @@
       return (posState.schemes || []).some(s => String(s.Tahun_Ajaran || '') === ta && String(s.Kategori_Biaya || '').toUpperCase() === k && String(s.Periode_Tipe || '').toUpperCase() === 'BULANAN');
     }
 
+    function normalizeNegYmUI(val) {
+      const s = String(val === null || val === undefined ? '' : val).trim();
+      const m = s.match(/^(\d{4}-\d{2})/);
+      return m ? m[1] : s;
+    }
+
     function formatNegMonthRangeBadgeUI(row) {
-      const bS = String(row.Bulan_Mulai || '').trim();
-      const bE = String(row.Bulan_Selesai || '').trim();
+      const bS = normalizeNegYmUI(row && row.Bulan_Mulai);
+      const bE = normalizeNegYmUI(row && row.Bulan_Selesai);
       if (!bS && !bE) return 'Semua Bulan (1 TA)';
       const months = getAcademicMonthsForTaUI(row.Tahun_Ajaran);
       const findLbl = (ym) => (months.find(m => m.ym === ym)?.short || ym);
@@ -8577,6 +8583,16 @@
       return `Potongan: ${formatRp(val)}`;
     }
 
+    function matchNegSchemeGradeUI(studentKelas, schemeKelas) {
+      const sk = String(schemeKelas || '').trim().toUpperCase();
+      const stK = String(studentKelas || '').trim().toUpperCase();
+      if (!sk) return false;
+      if (sk === stK) return true;
+      const skNum = sk.match(/\d+/);
+      const stNum = stK.match(/\d+/);
+      return !!(skNum && stNum && skNum[0] === stNum[0]);
+    }
+
     function getStudentSchemeBrutoPreviewUI(student, ta, katBiaya) {
       if (!student || !katBiaya || katBiaya === 'SEMUA') return 0;
       const schemes = (posState.schemes || []).filter(s =>
@@ -8586,7 +8602,11 @@
         String(s.Kategori_Biaya || '').trim().toUpperCase() === katBiaya
       );
       if (!schemes.length) return 0;
-      const sk = schemes[0];
+      const hasClassSpecific = schemes.some(sk => String(sk.Tingkat_Kelas || '').trim() !== '');
+      const matched = hasClassSpecific
+        ? schemes.filter(sk => matchNegSchemeGradeUI(student.Tingkat_Kelas, sk.Tingkat_Kelas))
+        : schemes;
+      const sk = matched[0] || schemes[0];
       const hasLP = (Number(sk.Nominal_Laki) > 0 || Number(sk.Nominal_Perempuan) > 0);
       return (katBiaya === 'SERAGAM' || hasLP)
         ? (student.JK === 'P' ? Number(sk.Nominal_Perempuan || 0) : Number(sk.Nominal_Laki || 0))
@@ -8838,8 +8858,8 @@
         const brutoHint = bruto > 0 ? `<div class="text-[10px] text-slate-500">Tarif normal ${escHtml(curTarget)}: <strong>${formatRp(bruto)}</strong></div>` : '';
 
         const showMonthRange = isNegTargetMonthlyUI(ta, curTarget);
-        const bS = String(row.Bulan_Mulai || '').trim();
-        const bE = String(row.Bulan_Selesai || '').trim();
+        const bS = normalizeNegYmUI(row.Bulan_Mulai);
+        const bE = normalizeNegYmUI(row.Bulan_Selesai);
         const cntMonths = (bS || bE) ? acMonths.filter(m => (!bS || m.ym >= bS) && (!bE || m.ym <= bE)).length : 12;
         const rangeHint = (bS || bE)
           ? (cntMonths > 0 ? `Berlaku ${cntMonths} bulan (bulan lain ikut tarif normal)` : '<span class="text-rose-600 font-bold">Rentang bulan terbalik!</span>')
@@ -8949,8 +8969,8 @@
             Target_Kategori_Biaya: String(hit.Target_Kategori_Biaya || defaultKat).toUpperCase(),
             Tipe_Negosiasi: String(hit.Tipe_Negosiasi || 'BAYAR_NETTO').toUpperCase(),
             Nilai_Negosiasi: hit.Nilai_Negosiasi ?? 0,
-            Bulan_Mulai: String(hit.Bulan_Mulai || '').trim(),
-            Bulan_Selesai: String(hit.Bulan_Selesai || '').trim()
+            Bulan_Mulai: normalizeNegYmUI(hit.Bulan_Mulai),
+            Bulan_Selesai: normalizeNegYmUI(hit.Bulan_Selesai)
           }]
         : [{
             ID_Negosiasi: '',
@@ -9038,6 +9058,10 @@
           await reloadPosData(false);
         }
         closeModal('negosiasiModal');
+        if (autoSync && res && res.syncResult) {
+          const sr = res.syncResult;
+          alert(`Negosiasi tersimpan. Tagihan Belum Bayar diperiksa: ${sr.checkedCount || 0}, diperbarui: ${sr.updatedCount || 0}${(sr.paidSkipped || 0) > 0 ? ` (${sr.paidSkipped} tagihan sudah bayar dilewati)` : ''}.`);
+        }
       } catch (err) {
         alert(err.message || err);
       } finally {
