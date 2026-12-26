@@ -2958,20 +2958,14 @@
       errBox.classList.add('hidden');
       btn.disabled = true;
       const oldBtnHtml = btn.innerHTML;
-      btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span> <span>Memverifikasi &amp; Memuat...</span>`;
+      btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span> <span>Memverifikasi Akun...</span>`;
       try {
-        const snap = await idbGetCachePos_(POS_IDB_KEY);
-        const clientVer = (snap && snap.dataVersion && snap.data && (Date.now() - (snap.savedAt || 0) < 900000)) ? snap.dataVersion : '';
-        const res = await callPosApi('loginPosApp', [u, p, true, clientVer]);
+        const res = await callPosApi('loginPosApp', [u, p, false]);
         posState.user = res.user;
         try { sessionStorage.setItem(STORAGE_POS_USER, JSON.stringify(res.user)); } catch (er) {}
-        let bootData = res.initialData || null;
-        if (bootData && bootData.unchanged) {
-          bootData = (snap && snap.data) ? snap.data : null;
-        } else if (bootData && bootData.success && bootData.dataVersion) {
-          idbPutCachePos_(POS_IDB_KEY, { dataVersion: bootData.dataVersion, savedAt: Date.now(), data: bootData });
-        }
-        await enterPosApp(bootData);
+        const snap = await idbGetCachePos_(POS_IDB_KEY);
+        const hasSnap = !!(snap && snap.data && snap.data.success);
+        await enterPosApp(hasSnap ? snap.data : null, hasSnap);
       } catch (err) {
         errBox.innerText = err.message || 'Gagal login.';
         errBox.classList.remove('hidden');
@@ -3080,7 +3074,7 @@
       return _posSecondaryPromise;
     }
 
-    async function enterPosApp(preloadedData) {
+    async function enterPosApp(preloadedData, needsBgSync) {
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       clearLoginFormInputs();
@@ -3100,6 +3094,9 @@
         updateSisBadge();
         switchPosView(getFirstPermittedPosView());
         sendMsgToWaExtTargets({ type: 'ALQALAM_WA_PING' });
+        if (needsBgSync) {
+          reloadPosData(false, true).catch(() => {});
+        }
       } else {
         const kpi = document.getElementById('dashKpiGrid');
         if (kpi) kpi.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500 font-semibold">Memuat ringkasan Dashboard &amp; Piutang...</div>`;
@@ -3129,9 +3126,10 @@
       try {
         if (needFull) {
           const snap = !showToast ? await idbGetCachePos_(POS_IDB_KEY) : null;
-          const clientVer = (!showToast && snap && snap.dataVersion && snap.data && (Date.now() - (snap.savedAt || 0) < 900000)) ? snap.dataVersion : '';
+          const clientVer = (!showToast && snap && snap.dataVersion && snap.data) ? snap.dataVersion : '';
           let data = await callPosApi('getInitialPosAppData', [!!showToast, true, clientVer]);
           if (data && data.unchanged && snap && snap.data) {
+            if (posState.students && posState.students.length) return;
             data = snap.data;
           } else if (data && data.unchanged) {
             data = await callPosApi('getInitialPosAppData', [true, true, '']);
@@ -8583,67 +8581,59 @@
       renderSeragamDasarTable(ta, schemes);
 
       const pageDiscounts = applyPosTablePagination('discounts', discounts, { tbodyId: 'discountsTableBody', filterKey: `${ta}|${discounts.length}`, rerender: renderSchemesView });
+      const canEditDiskon = hasPosPerm('schemes:diskon', 'u');
+      const canDelDiskon = hasPosPerm('schemes:diskon', 'd');
       document.getElementById('discountsTableBody').innerHTML = pageDiscounts.length ? pageDiscounts.map(d => {
         const mkInfo = d.Jenis_Diskon === 'ANAK_KARYAWAN'
           ? ` <span class="text-[10px] text-emerald-700 font-bold">(${d.Min_MK_Tahun} s/d &lt;${d.Max_MK_Tahun} thn)</span>`
           : '';
-        const jenisLabel = (d.Jenis_Diskon === 'SAUDARA_KANDUNG' || d.Jenis_Diskon === 'SAUDARA_ALUMNI') ? 'SAUDARA/ALUMNI' : d.Jenis_Diskon;
-        const pot = d.Tipe_Potongan === 'NOMINAL' ? formatRp(d.Nilai_Potongan) : `${d.Nilai_Potongan}%`;
+        const potStr = String(d.Tipe_Potongan || '').toUpperCase() === 'PERSEN'
+          ? `${Number(d.Nilai_Potongan || 0)}%`
+          : formatRp(d.Nilai_Potongan || 0);
+        const stCls = String(d.Status_Aktif || 'Aktif') === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600';
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-2 px-3 font-bold">${escHtml(jenisLabel)}</td>
-            <td class="py-2 px-3"><strong>${escHtml(d.Kriteria_Label)}</strong>${mkInfo}</td>
-            <td class="py-2 px-3">${escHtml(d.Unit_Sekolah)}</td>
-            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px]">${escHtml(d.Target_Kategori_Biaya)}</span></td>
-            <td class="py-2 px-3 text-right font-extrabold text-emerald-800">${pot}</td>
-            <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${d.Status_Aktif === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${escHtml(d.Status_Aktif)}</span></td>
-            <td class="py-2 px-3 text-center whitespace-nowrap">
-              ${hasPosPerm('schemes:diskon', 'u') ? `<button type="button" onclick="openDiskonModal('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>` : ''}
-              ${hasPosPerm('schemes:diskon', 'd') ? `<button type="button" onclick="deleteDiskonUI('${escHtml(d.ID_Aturan)}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
+            <td class="py-2 px-3 font-bold text-slate-800">${escHtml(d.Jenis_Diskon)}</td>
+            <td class="py-2 px-3"><span class="font-semibold">${escHtml(d.Kriteria_Label || '-')}</span>${mkInfo}</td>
+            <td class="py-2 px-3">${escHtml(d.Unit_Sekolah || 'Semua Unit')}</td>
+            <td class="py-2 px-3 font-semibold">${escHtml(d.Target_Kategori_Biaya || 'SEMUA')}</td>
+            <td class="py-2 px-3 text-right font-extrabold text-emerald-800">${potStr}</td>
+            <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${stCls}">${escHtml(d.Status_Aktif || 'Aktif')}</span></td>
+            <td class="py-2 px-3 text-center whitespace-nowrap space-x-1">
+              ${canEditDiskon ? `<button type="button" onclick="openDiskonModal('${escHtml(d.ID_Aturan)}')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">Edit</button>` : ''}
+              ${canDelDiskon ? `<button type="button" onclick="deleteDiskonUI('${escHtml(d.ID_Aturan)}')" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Hapus</button>` : ''}
             </td>
           </tr>
         `;
-      }).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada aturan diskon pada Tahun Ajaran ${escHtml(ta)}.</td></tr>`;
+      }).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada aturan diskon pada TA ${escHtml(ta)}.</td></tr>`;
 
       renderSiblingLinksSection();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
     }
-
-    let seragamDasarMeta = [];
 
     function renderSeragamDasarTable(ta, schemes) {
       const tbody = document.getElementById('seragamDasarBody');
       if (!tbody) return;
-      const unitFilter = document.getElementById('globalUnitFilter')?.value || 'ALL';
-      let units = getUnitNamesList();
-      if (unitFilter !== 'ALL') units = units.filter(u => u === unitFilter);
-
-      const savedList = (posState.seragamDasar || []).filter(d => d.Tahun_Ajaran === ta);
-      seragamDasarMeta = [];
-
+      const units = getUnitNamesList();
+      const dasarList = (posState.seragamDasar || []).filter(d => String(d.Tahun_Ajaran || '').trim() === ta);
       tbody.innerHTML = units.length ? units.map((unitName, idx) => {
-        seragamDasarMeta.push({ idx, unit: unitName });
-        const normSer = schemes.find(s =>
-          s.Unit_Sekolah === unitName &&
-          s.Kategori_Biaya === 'SERAGAM' &&
-          (s.Nominal_Laki > 0 || s.Nominal_Perempuan > 0)
-        );
-        const saved = savedList.find(d => d.Unit_Sekolah === unitName);
-        const vL = saved && saved.Harga_Dasar_Laki ? saved.Harga_Dasar_Laki.toLocaleString('id-ID') : '';
-        const vP = saved && saved.Harga_Dasar_Perempuan ? saved.Harga_Dasar_Perempuan.toLocaleString('id-ID') : '';
-        const cat = saved && saved.Catatan ? saved.Catatan : '';
+        const srgSc = (schemes || []).find(s => String(s.Unit_Sekolah || '').trim() === unitName && String(s.Kategori_Biaya || '').toUpperCase() === 'SERAGAM');
+        const normL = srgSc ? Number(srgSc.Nominal_Laki || srgSc.Nominal_Umum || 0) : 0;
+        const normP = srgSc ? Number(srgSc.Nominal_Perempuan || srgSc.Nominal_Umum || 0) : 0;
+        const cur = dasarList.find(d => String(d.Unit_Sekolah || '').trim() === unitName) || {};
         return `
-          <tr class="hover:bg-emerald-50/20">
-            <td class="py-2 px-3 bg-emerald-50/80 text-emerald-950 font-extrabold border-r border-emerald-200">${escHtml(unitName)}</td>
-            <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200 bg-slate-50/60">${normSer && normSer.Nominal_Laki ? formatRp(normSer.Nominal_Laki) : '-'}</td>
-            <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200 bg-slate-50/60">${normSer && normSer.Nominal_Perempuan ? formatRp(normSer.Nominal_Perempuan) : '-'}</td>
+          <tr class="hover:bg-slate-50" data-srg-unit="${escHtml(unitName)}">
+            <td class="py-2 px-3 font-extrabold text-emerald-950 border-r border-slate-200">${escHtml(unitName)}</td>
+            <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200">${formatRp(normL)}</td>
+            <td class="py-2 px-3 text-right text-slate-500 border-r border-slate-200">${formatRp(normP)}</td>
             <td class="p-1.5 border-r border-slate-200">
-              <input id="srds-l-${idx}" type="text" value="${vL}" placeholder="0" oninput="formatCurrencyInputLive(this)" class="w-full px-2.5 py-1.5 text-right font-extrabold text-emerald-900 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+              <input id="srgDsrL-${idx}" type="text" value="${cur.Harga_Dasar_Laki ? Number(cur.Harga_Dasar_Laki).toLocaleString('id-ID') : ''}" placeholder="0" oninput="formatCurrencyInputLive(this)" class="w-full px-2 py-1.5 text-right font-bold bg-amber-50/40 border border-amber-200 rounded-lg">
             </td>
             <td class="p-1.5 border-r border-slate-200">
-              <input id="srds-p-${idx}" type="text" value="${vP}" placeholder="0" oninput="formatCurrencyInputLive(this)" class="w-full px-2.5 py-1.5 text-right font-extrabold text-emerald-900 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+              <input id="srgDsrP-${idx}" type="text" value="${cur.Harga_Dasar_Perempuan ? Number(cur.Harga_Dasar_Perempuan).toLocaleString('id-ID') : ''}" placeholder="0" oninput="formatCurrencyInputLive(this)" class="w-full px-2 py-1.5 text-right font-bold bg-amber-50/40 border border-amber-200 rounded-lg">
             </td>
             <td class="p-1.5">
-              <input id="srds-c-${idx}" type="text" value="${escHtml(cat)}" placeholder="Misal: Harga pokok vendor" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+              <input id="srgDsrCat-${idx}" type="text" value="${escHtml(cur.Catatan || '')}" placeholder="Catatan opsional..." class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-[11px]">
             </td>
           </tr>
         `;
@@ -8651,101 +8641,50 @@
     }
 
     async function saveHargaDasarSeragamUI() {
-      if (!hasPosPerm('schemes:dasar_seragam', 'u')) { alert('Akun Anda tidak memiliki hak Ubah Harga Dasar Seragam.'); return; }
-      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
-      const rows = seragamDasarMeta.map(m => ({
-        unit: m.unit,
-        hargaL: parseRp(document.getElementById(`srds-l-${m.idx}`)?.value),
-        hargaP: parseRp(document.getElementById(`srds-p-${m.idx}`)?.value),
-        catatan: document.getElementById(`srds-c-${m.idx}`)?.value.trim() || ''
-      }));
+      if (!hasPosPerm('schemes:dasar_seragam', 'u')) { alert('Akun Anda tidak memiliki hak Simpan Harga Dasar Seragam.'); return; }
+      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA || '2026/2027';
+      const rows = [];
+      document.querySelectorAll('#seragamDasarBody tr[data-srg-unit]').forEach((tr, idx) => {
+        const unit = tr.getAttribute('data-srg-unit') || '';
+        const hL = Number(String(document.getElementById(`srgDsrL-${idx}`)?.value || '').replace(/[^\d]/g, '')) || 0;
+        const hP = Number(String(document.getElementById(`srgDsrP-${idx}`)?.value || '').replace(/[^\d]/g, '')) || 0;
+        const cat = document.getElementById(`srgDsrCat-${idx}`)?.value?.trim() || '';
+        rows.push({ unit, hargaL: hL, hargaP: hP, catatan: cat });
+      });
       const btn = document.getElementById('btnSaveSeragamDasar');
-      if (btn) btn.disabled = true;
+      const oldTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
       try {
-        const res = await callPosApi('saveHargaDasarSeragam', [{ tahunAjaran: ta, rows }]);
-        alert(`Harga dasar seragam TA ${ta} berhasil disimpan (${res.savedCount} unit).`);
+        await callPosApi('saveHargaDasarSeragam', [{ tahunAjaran: ta, rows }]);
         await reloadPosData(false);
+        alert('Harga Dasar Seragam Anak Karyawan berhasil disimpan.');
       } catch (err) {
-        alert('Gagal menyimpan harga dasar seragam: ' + (err.message || err));
+        alert(err.message || err);
       } finally {
-        if (btn) btn.disabled = false;
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt || 'Simpan Dasar Seragam'; }
       }
     }
 
-    function copyUnitFeeDown(sourceIdx) {
-      const srcMeta = matrixRowMeta.find(m => m.idx === sourceIdx);
-      if (!srcMeta) return;
-      const semCols = activeMatrixCols.filter(c => c.Target_Kelas !== 'KELAS_AWAL');
-      semCols.forEach(col => {
-        const kode = col.Kode_Kategori;
-        if (col.Beda_LP === 'Ya') {
-          const vL = document.getElementById(`mtx-${sourceIdx}-${kode}-L`)?.value || '';
-          const vP = document.getElementById(`mtx-${sourceIdx}-${kode}-P`)?.value || '';
-          matrixRowMeta.filter(m => m.unit === srcMeta.unit).forEach(m => {
-            const eL = document.getElementById(`mtx-${m.idx}-${kode}-L`);
-            const eP = document.getElementById(`mtx-${m.idx}-${kode}-P`);
-            if (eL) eL.value = vL;
-            if (eP) eP.value = vP;
-          });
-        } else {
-          const vU = document.getElementById(`mtx-${sourceIdx}-${kode}-U`)?.value || '';
-          matrixRowMeta.filter(m => m.unit === srcMeta.unit).forEach(m => {
-            const eU = document.getElementById(`mtx-${m.idx}-${kode}-U`);
-            if (eU) eU.value = vU;
-          });
-        }
-      });
+    function matchAlQalamUnitNamePosUI(asalStr) {
+      const a = String(asalStr || '').trim().toLowerCase();
+      if (!a || !a.includes('qalam')) return '';
+      const units = getUnitNamesList();
+      const direct = units.find(u => a.includes(u.toLowerCase()));
+      if (direct) return direct;
+      if (/\btk\b|\btkit\b|\bra\b/.test(a)) return 'TKIT Al Qalam';
+      if (/\bsd\b|\bsdit\b/.test(a)) return 'SDIT Al Qalam';
+      if (/\bsmp\b|\bsmpit\b/.test(a)) return 'SMPIT Al Qalam';
+      if (/\bsma\b|\bsmait\b/.test(a)) return 'SMAIT Al Qalam';
+      return 'Al Qalam';
     }
 
-    async function saveMatrixSchemesUI() {
-      if (!hasPosPerm('schemes:tarif', 'u') && !hasPosPerm('schemes:tarif', 'c')) { alert('Akun Anda tidak memiliki hak Simpan Matriks Biaya.'); return; }
-      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
-      const rows = matrixRowMeta.map(m => {
-        const values = {};
-        activeMatrixCols.forEach(col => {
-          const kode = col.Kode_Kategori;
-          if (col.Beda_LP === 'Ya') {
-            values[kode] = {
-              L: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-L`)?.value),
-              P: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-P`)?.value)
-            };
-          } else {
-            values[kode] = {
-              umum: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-U`)?.value)
-            };
-          }
-        });
-        return { unit: m.unit, kelas: m.kelas, isKelasAwal: m.isAwal, values };
-      });
-
-      const btn = document.getElementById('btnSaveMatrixSchemes');
-      if (btn) btn.disabled = true;
-      try {
-        const res = await callPosApi('saveMatrixSkemaBiaya', [{ tahunAjaran: ta, rows }]);
-        alert(`Matriks skema biaya TA ${ta} berhasil disimpan (${res.savedCount} entri tarif aktif).`);
-        await reloadPosData(false);
-      } catch (err) {
-        alert('Gagal menyimpan matriks skema biaya: ' + (err.message || err));
-      } finally {
-        if (btn) btn.disabled = false;
-      }
+    function parseAcademicStartYearPosUI(taStr) {
+      const m = String(taStr || '').match(/\d{4}/);
+      return m ? parseInt(m[0], 10) : 2026;
     }
 
-    function openKolomSkemaModalFromTemplate(kode) {
-      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
-      const hit = getActiveSchemeColumnsForTA(ta).find(c => c.Kode_Kategori === kode);
-      openKolomSkemaModal(null, hit);
-    }
-
-    function openKolomSkemaModal(idKolom, templateObj) {
-      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
-      const hit = idKolom ? (posState.schemeColumns || []).find(c => c.ID_Kolom === idKolom) : (templateObj || null);
-      const isEditExisting = !!(hit && hit.ID_Kolom && !String(hit.ID_Kolom).startsWith('DEF-'));
-
-      document.getElementById('kolomModalTitle').innerText = isEditExisting ? `Edit Skema: ${hit.Nama_Kolom}` : (hit ? `Edit Skema: ${hit.Nama_Kolom}` : 'Tambah Skema Biaya Baru');
-      document.getElementById('kolomId').value = isEditExisting ? hit.ID_Kolom : '';
-      document.getElementById('kolomKode').value = hit ? hit.Kode_Kategori : '';
-      document.getElementById('kolomTa').value = ta;
+    function isStudentKelasAkhirPosUI(unitName, tingkatKelas) {
+      const u = String(unitName || '').trim().toUpperCase();
       const s = String(tingkatKelas || '').trim().toUpperCase();
       if (!s) return false;
       if (/\bTK(?:IT)?\b|\bRA\b|PAUD/.test(u) || /^TK[\s\-]*[AB]/i.test(s)) {
@@ -9020,6 +8959,128 @@
         document.getElementById('negStudentDropdown')?.classList.add('hidden');
       }
     });
+
+    let diskonTargetRows = [];
+    let diskonOriginalGroupIds = [];
+
+    function getDiskonTargetOptions_(ta) {
+      const cols = getActiveSchemeColumnsForTA(ta);
+      const opts = [{ kode: 'SEMUA', label: 'Semua Biaya (Tahunan & SPP)' }];
+      cols.forEach(c => {
+        const k = String(c.Kode_Kategori || '').trim().toUpperCase();
+        if (k && !opts.some(o => o.kode === k)) opts.push({ kode: k, label: `${c.Nama_Kolom || k} (${k})` });
+      });
+      return opts;
+    }
+
+    function syncDiskonTargetRowsFromDom() {
+      const wrap = document.getElementById('diskonTargetRowsWrap');
+      if (!wrap) return;
+      wrap.querySelectorAll('[data-diskon-row-idx]').forEach((rowEl, idx) => {
+        if (!diskonTargetRows[idx]) return;
+        diskonTargetRows[idx].Target_Kategori_Biaya = rowEl.querySelector('.dsk-row-target')?.value || 'SEMUA';
+        diskonTargetRows[idx].Tipe_Potongan = rowEl.querySelector('.dsk-row-tipe')?.value || 'NOMINAL';
+        diskonTargetRows[idx].Nilai_Potongan = Number(rowEl.querySelector('.dsk-row-nilai')?.value || 0);
+      });
+    }
+
+    function validateTargetBiayaItemsUI(targets) {
+      if (!Array.isArray(targets) || !targets.length) {
+        alert('Minimal isi 1 target biaya & nilai potongan.');
+        return false;
+      }
+      const seen = new Set();
+      for (let i = 0; i < targets.length; i++) {
+        const t = targets[i];
+        if (!t.Target_Kategori_Biaya) { alert('Target biaya tidak valid.'); return false; }
+        if (seen.has(t.Target_Kategori_Biaya)) { alert(`Target biaya "${t.Target_Kategori_Biaya}" duplikat.`); return false; }
+        seen.add(t.Target_Kategori_Biaya);
+        if (t.Nilai_Potongan <= 0) { alert('Nilai potongan harus > 0.'); return false; }
+      }
+      return true;
+    }
+
+    function renderDiskonTargetRows() {
+      const wrap = document.getElementById('diskonTargetRowsWrap');
+      if (!wrap) return;
+      const ta = document.getElementById('diskonTa')?.value || posState.activeTA || '2026/2027';
+      const opts = getDiskonTargetOptions_(ta);
+      wrap.innerHTML = diskonTargetRows.map((row, idx) => `
+        <div data-diskon-row-idx="${idx}" class="grid grid-cols-12 gap-1.5 items-center">
+          <div class="col-span-5">
+            <select class="dsk-row-target w-full border rounded-lg px-2 py-1.5 bg-white font-semibold">
+              ${opts.map(o => `<option value="${escHtml(o.kode)}" ${String(row.Target_Kategori_Biaya || '').toUpperCase() === o.kode ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="col-span-3">
+            <select class="dsk-row-tipe w-full border rounded-lg px-2 py-1.5 bg-white font-semibold">
+              <option value="NOMINAL" ${String(row.Tipe_Potongan || '').toUpperCase() !== 'PERSEN' ? 'selected' : ''}>Nominal (Rp)</option>
+              <option value="PERSEN" ${String(row.Tipe_Potongan || '').toUpperCase() === 'PERSEN' ? 'selected' : ''}>Persen (%)</option>
+            </select>
+          </div>
+          <div class="col-span-3">
+            <input type="number" min="0" value="${Number(row.Nilai_Potongan || 0)}" class="dsk-row-nilai w-full border rounded-lg px-2 py-1.5 text-right font-bold bg-white">
+          </div>
+          <div class="col-span-1 text-center">
+            ${diskonTargetRows.length > 1 ? `<button type="button" onclick="removeDiskonTargetRow(${idx})" class="text-rose-600 font-extrabold px-1">&times;</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addDiskonTargetRow() {
+      syncDiskonTargetRowsFromDom();
+      const ta = document.getElementById('diskonTa')?.value || posState.activeTA || '2026/2027';
+      const opts = getDiskonTargetOptions_(ta);
+      const used = new Set(diskonTargetRows.map(r => r.Target_Kategori_Biaya));
+      const next = opts.find(o => !used.has(o.kode)) || opts[0];
+      diskonTargetRows.push({ ID_Aturan: '', Target_Kategori_Biaya: next.kode, Tipe_Potongan: 'NOMINAL', Nilai_Potongan: 0 });
+      renderDiskonTargetRows();
+    }
+
+    function removeDiskonTargetRow(idx) {
+      syncDiskonTargetRowsFromDom();
+      diskonTargetRows.splice(idx, 1);
+      renderDiskonTargetRows();
+    }
+
+    function onDiskonJenisChange(preserve) {
+      const jenis = document.getElementById('diskonJenis')?.value || 'ANAK_KARYAWAN';
+      document.getElementById('diskonMkWrap')?.classList.toggle('hidden', jenis !== 'ANAK_KARYAWAN');
+      document.getElementById('diskonSdkHint')?.classList.toggle('hidden', jenis !== 'SAUDARA_ALUMNI');
+      if (!preserve && jenis === 'SAUDARA_ALUMNI' && (!diskonTargetRows.length || !diskonTargetRows[0].ID_Aturan)) {
+        document.getElementById('diskonLabel').value = document.getElementById('diskonLabel').value || 'Saudara Kandung / Alumni Al Qalam';
+        diskonTargetRows = [{ ID_Aturan: '', Target_Kategori_Biaya: 'GEDUNG', Tipe_Potongan: 'NOMINAL', Nilai_Potongan: 1000000 }];
+        renderDiskonTargetRows();
+      }
+    }
+
+    function openDiskonModal(idAturan) {
+      const perm = idAturan ? hasPosPerm('schemes:diskon', 'u') : hasPosPerm('schemes:diskon', 'c');
+      if (!perm) { alert('Akun Anda tidak memiliki hak untuk operasi aturan diskon ini.'); return; }
+      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA || '2026/2027';
+      const uSel = document.getElementById('diskonUnit');
+      if (uSel) {
+        uSel.innerHTML = `<option value="Semua Unit">Semua Unit</option>` + getUnitNamesList().map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
+      }
+      const d = idAturan ? (posState.discounts || []).find(x => x.ID_Aturan === idAturan) : null;
+      document.getElementById('diskonId').value = d ? d.ID_Aturan : '';
+      document.getElementById('diskonTa').value = d ? (d.Tahun_Ajaran || ta) : ta;
+      if (uSel) uSel.value = d ? (d.Unit_Sekolah || 'Semua Unit') : 'Semua Unit';
+      document.getElementById('diskonJenis').value = d ? (d.Jenis_Diskon || 'GELOMBANG') : 'GELOMBANG';
+      document.getElementById('diskonLabel').value = d ? (d.Kriteria_Label || '') : '';
+      document.getElementById('diskonMinMk').value = d ? Number(d.Min_MK_Tahun || 0) : 0;
+      document.getElementById('diskonMaxMk').value = d ? Number(d.Max_MK_Tahun || 99) : 99;
+      document.getElementById('diskonStatus').value = d ? (d.Status_Aktif || 'Aktif') : 'Aktif';
+      document.getElementById('diskonCatatan').value = d ? (d.Catatan || '') : '';
+      diskonOriginalGroupIds = d ? [d.ID_Aturan] : [];
+      diskonTargetRows = d
+        ? [{ ID_Aturan: d.ID_Aturan, Target_Kategori_Biaya: d.Target_Kategori_Biaya || 'SEMUA', Tipe_Potongan: d.Tipe_Potongan || 'NOMINAL', Nilai_Potongan: Number(d.Nilai_Potongan || 0) }]
+        : [{ ID_Aturan: '', Target_Kategori_Biaya: 'GEDUNG', Tipe_Potongan: 'NOMINAL', Nilai_Potongan: 0 }];
+      onDiskonJenisChange(true);
+      renderDiskonTargetRows();
+      openModal('diskonModal');
+    }
 
     async function submitDiskonForm(e) {
       e.preventDefault();
@@ -11637,6 +11698,7 @@
         }
       } catch (e) {}
       clearLoginFormInputs();
+      try { callPosApi('ping', []).catch(() => {}); } catch (e) {}
     });
   </script>
 </body>
