@@ -8665,6 +8665,199 @@
       }
     }
 
+    function copyUnitFeeDown(sourceIdx) {
+      const srcMeta = matrixRowMeta.find(m => m.idx === sourceIdx);
+      if (!srcMeta) return;
+      const semCols = activeMatrixCols.filter(c => c.Target_Kelas !== 'KELAS_AWAL');
+      semCols.forEach(col => {
+        const kode = col.Kode_Kategori;
+        if (col.Beda_LP === 'Ya') {
+          const vL = document.getElementById(`mtx-${sourceIdx}-${kode}-L`)?.value || '';
+          const vP = document.getElementById(`mtx-${sourceIdx}-${kode}-P`)?.value || '';
+          matrixRowMeta.filter(m => m.unit === srcMeta.unit).forEach(m => {
+            const eL = document.getElementById(`mtx-${m.idx}-${kode}-L`);
+            const eP = document.getElementById(`mtx-${m.idx}-${kode}-P`);
+            if (eL) eL.value = vL;
+            if (eP) eP.value = vP;
+          });
+        } else {
+          const vU = document.getElementById(`mtx-${sourceIdx}-${kode}-U`)?.value || '';
+          matrixRowMeta.filter(m => m.unit === srcMeta.unit).forEach(m => {
+            const eU = document.getElementById(`mtx-${m.idx}-${kode}-U`);
+            if (eU) eU.value = vU;
+          });
+        }
+      });
+    }
+
+    async function saveMatrixSchemesUI() {
+      if (!hasPosPerm('schemes:skema', 'u') && !hasPosPerm('schemes:skema', 'c')) {
+        alert('Akun Anda tidak memiliki hak Simpan Matriks Skema Biaya.');
+        return;
+      }
+      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
+      const rows = matrixRowMeta.map(m => {
+        const values = {};
+        activeMatrixCols.forEach(col => {
+          const kode = col.Kode_Kategori;
+          if (col.Beda_LP === 'Ya') {
+            values[kode] = {
+              L: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-L`)?.value),
+              P: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-P`)?.value)
+            };
+          } else {
+            values[kode] = {
+              umum: parseRp(document.getElementById(`mtx-${m.idx}-${kode}-U`)?.value)
+            };
+          }
+        });
+        return { unit: m.unit, kelas: m.kelas, isKelasAwal: m.isAwal, values };
+      });
+
+      const btn = document.getElementById('btnSaveMatrixSchemes');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await callPosApi('saveMatrixSkemaBiaya', [{ tahunAjaran: ta, rows }]);
+        alert(`Matriks skema biaya TA ${ta} berhasil disimpan (${res.savedCount} entri tarif aktif).`);
+        await reloadPosData(false);
+      } catch (err) {
+        alert('Gagal menyimpan matriks skema biaya: ' + (err.message || err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function openKolomSkemaModalFromTemplate(kode) {
+      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
+      const hit = getActiveSchemeColumnsForTA(ta).find(c => c.Kode_Kategori === kode);
+      openKolomSkemaModal(null, hit);
+    }
+
+    function openKolomSkemaModal(idKolom, templateObj) {
+      const ta = document.getElementById('schemeTaSelect')?.value || posState.activeTA;
+      const hit = idKolom ? (posState.schemeColumns || []).find(c => c.ID_Kolom === idKolom) : (templateObj || null);
+      const isEditExisting = !!(hit && hit.ID_Kolom && !String(hit.ID_Kolom).startsWith('DEF-'));
+      if (isEditExisting && !hasPosPerm('schemes:skema', 'u')) { alert('Akun Anda tidak memiliki hak Edit Skema Biaya.'); return; }
+      if (!isEditExisting && !hasPosPerm('schemes:skema', 'c')) { alert('Akun Anda tidak memiliki hak Tambah Skema Biaya.'); return; }
+
+      document.getElementById('kolomModalTitle').innerText = isEditExisting ? `Edit Skema: ${hit.Nama_Kolom}` : (hit ? `Edit Skema: ${hit.Nama_Kolom}` : 'Tambah Skema Biaya Baru');
+      document.getElementById('kolomId').value = isEditExisting ? hit.ID_Kolom : '';
+      document.getElementById('kolomKode').value = hit ? hit.Kode_Kategori : '';
+      document.getElementById('kolomTa').value = ta;
+      document.getElementById('kolomUrutan').value = hit ? (hit.Urutan || 1) : (getActiveSchemeColumnsForTA(ta).length + 1);
+      document.getElementById('kolomNama').value = hit ? hit.Nama_Kolom : '';
+      document.getElementById('kolomPeriode').value = hit ? hit.Periode_Tipe : 'TAHUNAN';
+      document.getElementById('kolomTargetKelas').value = hit ? hit.Target_Kelas : 'SEMUA_KELAS';
+      document.getElementById('kolomBedaLP').value = hit ? (hit.Beda_LP || 'Tidak') : 'Tidak';
+      document.getElementById('kolomDiscGel').checked = hit ? hit.Diskon_Gelombang === 'Ya' : false;
+      document.getElementById('kolomDiscKry').checked = hit ? hit.Diskon_Karyawan === 'Ya' : true;
+      document.getElementById('kolomDiscYtm').checked = hit ? hit.Diskon_Yatim === 'Ya' : true;
+      document.getElementById('btnDeleteKolom').classList.toggle('hidden', !isEditExisting || !hasPosPerm('schemes:skema', 'd'));
+      openModal('kolomSkemaModal');
+    }
+
+    async function submitKolomSkemaForm(e) {
+      e.preventDefault();
+      try {
+        await callPosApi('saveKolomSkema', [{
+          ID_Kolom: document.getElementById('kolomId').value,
+          Tahun_Ajaran: document.getElementById('kolomTa').value.trim(),
+          Kode_Kategori: document.getElementById('kolomKode').value.trim(),
+          Nama_Kolom: document.getElementById('kolomNama').value.trim(),
+          Periode_Tipe: document.getElementById('kolomPeriode').value,
+          Target_Kelas: document.getElementById('kolomTargetKelas').value,
+          Beda_LP: document.getElementById('kolomBedaLP').value,
+          Diskon_Gelombang: document.getElementById('kolomDiscGel').checked ? 'Ya' : 'Tidak',
+          Diskon_Karyawan: document.getElementById('kolomDiscKry').checked ? 'Ya' : 'Tidak',
+          Diskon_Yatim: document.getElementById('kolomDiscYtm').checked ? 'Ya' : 'Tidak',
+          Urutan: Number(document.getElementById('kolomUrutan').value) || 1,
+          Status_Aktif: 'Aktif'
+        }]);
+        closeModal('kolomSkemaModal');
+        await reloadPosData(false);
+      } catch (err) {
+        alert('Gagal menyimpan skema biaya: ' + (err.message || err));
+      }
+    }
+
+    async function deleteKolomSkemaUI() {
+      if (!hasPosPerm('schemes:skema', 'd')) { alert('Akun Anda tidak memiliki hak Hapus Skema Biaya.'); return; }
+      const id = document.getElementById('kolomId').value;
+      if (!id) return;
+      if (!confirm('Hapus kolom skema biaya ini beserta tarifnya pada Tahun Ajaran terpilih?')) return;
+      try {
+        await callPosApi('deleteKolomSkema', [id]);
+        closeModal('kolomSkemaModal');
+        await reloadPosData(false);
+      } catch (err) {
+        alert(err.message || err);
+      }
+    }
+
+    function refreshSdkAsalQuickSelectPosUI() {
+      const sel = document.getElementById('sdkAsalQuickSelect');
+      if (!sel) return;
+      const units = getUnitNamesList();
+      sel.innerHTML = `<option value="">-- Pilih Cepat Alumni Unit Al Qalam --</option>`
+        + units.map(u => `<option value="${escHtml(u)}">Alumni: ${escHtml(u)}</option>`).join('')
+        + `<option value="__MANUAL__">Sekolah Luar / Ketik Manual</option>`;
+    }
+
+    function onSdkAsalQuickChangePos() {
+      const sel = document.getElementById('sdkAsalQuickSelect');
+      const inp = document.getElementById('sdkAsalSekolahInput');
+      if (!sel || !inp) return;
+      if (sel.value === '__MANUAL__') {
+        if (matchAlQalamUnitNamePosUI(inp.value)) inp.value = '';
+        inp.focus();
+      } else if (sel.value) {
+        inp.value = sel.value;
+      }
+      syncSdkAsalBadgePos();
+    }
+
+    function syncSdkAsalBadgePos() {
+      const sel = document.getElementById('sdkAsalQuickSelect');
+      const inp = document.getElementById('sdkAsalSekolahInput');
+      const info = document.getElementById('sdkAsalAlumniInfo');
+      if (!inp) return;
+      const val = String(inp.value || '').trim();
+      const units = getUnitNamesList();
+      const matched = units.find(u => u.toLowerCase() === val.toLowerCase()) || '';
+      if (sel) sel.value = matched ? matched : (val ? '__MANUAL__' : '');
+      const alumHit = matchAlQalamUnitNamePosUI(val);
+      if (info) {
+        if (alumHit) {
+          info.classList.remove('hidden');
+          info.textContent = `✓ Terdeteksi Alumni ${alumHit} (berhak Diskon Saudara/Alumni)`;
+        } else {
+          info.classList.add('hidden');
+          info.textContent = '';
+        }
+      }
+    }
+
+    function checkStudentAlumniPosUI(stu, byIdMap) {
+      if (!stu) return { ok: false, unitAsal: '' };
+      const alumFromAsal = matchAlQalamUnitNamePosUI(stu.Asal_Sekolah || '');
+      if (alumFromAsal) return { ok: true, unitAsal: alumFromAsal, source: 'Asal Sekolah' };
+      const stuNisn = String(stu.NISN || '').trim();
+      const stuNik = String(stu.NIK_Siswa || '').trim();
+      const stuName = String(stu.Nama_Lengkap || '').trim().toLowerCase();
+      const stuDob = String(stu.Tgl_Lahir || '').trim();
+      const list = byIdMap ? Object.values(byIdMap) : (posState.students || []);
+      const dbAlum = list.find(o => {
+        if (!o || o.ID_Siswa === stu.ID_Siswa) return false;
+        if (!/lulus|alumni/i.test(String(o.Status_Siswa || ''))) return false;
+        if (stuNisn && String(o.NISN || '').trim() === stuNisn) return true;
+        if (stuNik && String(o.NIK_Siswa || '').trim() === stuNik) return true;
+        if (stuName && stuDob && String(o.Nama_Lengkap || '').trim().toLowerCase() === stuName && String(o.Tgl_Lahir || '').trim() === stuDob) return true;
+        return false;
+      });
+      if (dbAlum) return { ok: true, unitAsal: dbAlum.Unit_Sekolah || 'SIT Al Qalam', source: 'DB Alumni' };
+      return { ok: false, unitAsal: '' };
+    }
+
     function matchAlQalamUnitNamePosUI(asalStr) {
       const a = String(asalStr || '').trim().toLowerCase();
       if (!a || !a.includes('qalam')) return '';
@@ -9567,6 +9760,13 @@
       if (negTargetRows.length <= 1) return;
       negTargetRows.splice(idx, 1);
       renderNegTargetRows();
+    }
+
+    function buildTargetBiayaOptionsUI(ta) {
+      const cols = getActiveSchemeColumnsForTA(ta);
+      return [{ value: 'SEMUA', label: 'SEMUA' }].concat(
+        cols.map(c => ({ value: String(c.Kode_Kategori || '').toUpperCase(), label: `${c.Nama_Kolom} (${c.Kode_Kategori})` }))
+      );
     }
 
     function openNegosiasiYatimModal(idNegosiasi) {
