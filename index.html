@@ -9860,6 +9860,18 @@
       openModal('negosiasiModal');
     }
 
+    function mergePosStudentInvoicesInState_(sid, studentInvoices) {
+      if (!sid || !Array.isArray(studentInvoices)) return;
+      const byId = new Map(studentInvoices.map(inv => [inv.ID_Tagihan, inv]));
+      const next = (posState.invoices || []).filter(inv => !(inv.ID_Siswa === sid && !byId.has(inv.ID_Tagihan)));
+      studentInvoices.forEach(inv => {
+        const idx = next.findIndex(x => x.ID_Tagihan === inv.ID_Tagihan);
+        if (idx >= 0) next[idx] = inv;
+        else next.push(inv);
+      });
+      posState.invoices = next;
+    }
+
     async function submitNegosiasiForm(e) {
       e.preventDefault();
       syncNegTargetRowsFromDom();
@@ -9920,15 +9932,18 @@
           items
         };
         const res = await callPosApi('saveNegosiasiYatimBatch', [payload]);
-        if (autoSync) {
-          await reloadPosData(false);
-        } else if (res && Array.isArray(res.records)) {
+        if (res && Array.isArray(res.records)) {
           res.records.forEach(saved => {
             const idx = posState.negotiations.findIndex(n => n.ID_Negosiasi === saved.ID_Negosiasi);
             if (idx >= 0) posState.negotiations[idx] = saved;
             else posState.negotiations.push(saved);
           });
-          renderNegotiationsView();
+          if (res.syncResult && Array.isArray(res.syncResult.studentInvoices)) {
+            mergePosStudentInvoicesInState_(sid, res.syncResult.studentInvoices);
+          } else if (autoSync) {
+            await reloadPosData(false);
+          }
+          renderCurrentView();
         } else {
           await reloadPosData(false);
         }
@@ -9948,9 +9963,15 @@
       if (!hasPosPerm('negotiations', 'd')) { alert('Akun Anda tidak memiliki hak Hapus Negosiasi.'); return; }
       if (!confirm('Hapus kesepakatan negosiasi ini dan hitung ulang tagihan Belum Bayar siswa terkait?')) return;
       try {
-        await callPosApi('deleteNegosiasiYatim', [idNegosiasi, true]);
+        const hit = posState.negotiations.find(n => n.ID_Negosiasi === idNegosiasi);
+        const res = await callPosApi('deleteNegosiasiYatim', [idNegosiasi, true]);
         posState.negotiations = posState.negotiations.filter(n => n.ID_Negosiasi !== idNegosiasi);
-        await reloadPosData(false);
+        if (hit && res && res.syncResult && Array.isArray(res.syncResult.studentInvoices)) {
+          mergePosStudentInvoicesInState_(hit.ID_Siswa, res.syncResult.studentInvoices);
+          renderCurrentView();
+        } else {
+          await reloadPosData(false);
+        }
       } catch (err) {
         alert(err.message || err);
       }
