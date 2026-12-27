@@ -4970,8 +4970,11 @@
       if (!items.length) { alert('Masukkan nominal pembayaran minimal pada 1 tagihan.'); return; }
 
       const ta = document.getElementById('globalTaFilter')?.value;
+      const effTxTa = (ta && ta !== 'ALL')
+        ? ((posState.activeTA && ta > posState.activeTA) ? posState.activeTA : ta)
+        : posState.activeTA;
       const payload = {
-        Tahun_Ajaran: (ta && ta !== 'ALL') ? ta : posState.activeTA,
+        Tahun_Ajaran: effTxTa,
         ID_Siswa: st.ID_Siswa,
         NIS: st.NIS,
         Nama_Siswa: st.Nama_Lengkap,
@@ -6138,8 +6141,11 @@
       }
 
       const ta = document.getElementById('globalTaFilter')?.value;
+      const effTxTa = (ta && ta !== 'ALL')
+        ? ((posState.activeTA && ta > posState.activeTA) ? posState.activeTA : ta)
+        : posState.activeTA;
       const payload = {
-        Tahun_Ajaran: (ta && ta !== 'ALL') ? ta : posState.activeTA,
+        Tahun_Ajaran: effTxTa,
         ID_Siswa: st.ID_Siswa,
         NIS: st.NIS,
         Nama_Siswa: st.Nama_Lengkap,
