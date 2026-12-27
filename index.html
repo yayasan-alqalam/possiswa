@@ -1778,8 +1778,8 @@
       <div class="p-5 space-y-3 overflow-y-auto">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
-            <label class="block font-bold mb-1">Tahun Ajaran</label>
-            <input id="negTa" type="text" required class="w-full border rounded-xl px-3 py-2 bg-slate-100 font-bold" readonly>
+            <label class="block font-bold mb-1">Tahun Ajaran *</label>
+            <select id="negTa" required onchange="onNegTaChange()" class="w-full border rounded-xl px-3 py-2 bg-white font-bold"></select>
           </div>
           <div>
             <label class="block font-bold mb-1">Kategori Kondisi *</label>
@@ -9586,6 +9586,42 @@
       }).join('');
     }
 
+    let negEditingId = '';
+
+    function getNegAvailableTaList_(extraTa, stu) {
+      const set = new Set();
+      (posState.academicYearsList || []).forEach(t => { if (t) set.add(String(t).trim()); });
+      (posState.schemes || []).forEach(s => { if (s && s.Tahun_Ajaran) set.add(String(s.Tahun_Ajaran).trim()); });
+      (posState.invoices || []).forEach(i => { if (i && i.Tahun_Ajaran) set.add(String(i.Tahun_Ajaran).trim()); });
+      if (posState.activeTA) set.add(String(posState.activeTA).trim());
+      if (stu && stu.Tahun_Ajaran) set.add(String(stu.Tahun_Ajaran).trim());
+      if (extraTa && extraTa !== 'ALL') set.add(String(extraTa).trim());
+      return Array.from(set).filter(Boolean).sort();
+    }
+
+    function populateNegTaSelect_(selectedTa, stu) {
+      const sel = document.getElementById('negTa');
+      if (!sel) return '';
+      const list = getNegAvailableTaList_(selectedTa, stu);
+      const chosen = (selectedTa && list.includes(selectedTa)) ? selectedTa : (list[0] || posState.activeTA || '2026/2027');
+      sel.innerHTML = list.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join('');
+      sel.value = chosen;
+      return chosen;
+    }
+
+    function onNegTaChange() {
+      syncNegTargetRowsFromDom();
+      const newTa = document.getElementById('negTa')?.value || posState.activeTA || '2026/2027';
+      negTargetOptionsCache = buildTargetBiayaOptionsUI(newTa);
+      negTargetRows.forEach(r => {
+        if (!isNegTargetMonthlyUI(newTa, r.Target_Kategori_Biaya)) {
+          r.Bulan_Mulai = '';
+          r.Bulan_Selesai = '';
+        }
+      });
+      renderNegTargetRows();
+    }
+
     function selectNegStudent(idSiswa) {
       const stu = idSiswa ? (posState.students || []).find(s => s.ID_Siswa === idSiswa) : null;
       document.getElementById('negStudentId').value = stu ? stu.ID_Siswa : '';
@@ -9594,11 +9630,20 @@
         inp.value = stu ? `${stu.Nama_Lengkap} (${stu.Unit_Sekolah || '-'} • ${stu.Tingkat_Kelas || '-'})` : '';
       }
       document.getElementById('negStudentDropdown')?.classList.add('hidden');
+      if (stu && !negEditingId && stu.Tahun_Ajaran) {
+        const curTa = document.getElementById('negTa')?.value || '';
+        if (curTa !== stu.Tahun_Ajaran) {
+          const nextTa = populateNegTaSelect_(stu.Tahun_Ajaran, stu);
+          negTargetOptionsCache = buildTargetBiayaOptionsUI(nextTa);
+        } else {
+          populateNegTaSelect_(curTa, stu);
+        }
+      }
       const sumEl = document.getElementById('negStudentSummary');
       if (sumEl) {
         if (stu) {
           sumEl.classList.remove('hidden');
-          sumEl.textContent = `Siswa: ${stu.Nama_Lengkap} • ${stu.Unit_Sekolah || '-'} (${stu.Tingkat_Kelas || '-'}) • Status Yatim: ${stu.Status_Yatim || 'Reguler'}`;
+          sumEl.textContent = `Siswa: ${stu.Nama_Lengkap} • ${stu.Unit_Sekolah || '-'} (${stu.Tingkat_Kelas || '-'} • TA ${stu.Tahun_Ajaran || '-'}) • Status Yatim: ${stu.Status_Yatim || 'Reguler'}`;
         } else {
           sumEl.classList.add('hidden');
           sumEl.textContent = '';
@@ -9781,11 +9826,12 @@
       const globalTa = document.getElementById('globalTaFilter')?.value || 'ALL';
       const ta = (globalTa && globalTa !== 'ALL') ? globalTa : (posState.activeTA || '2026/2027');
       const hit = idNegosiasi ? (posState.negotiations || []).find(n => n.ID_Negosiasi === idNegosiasi) : null;
-      const modalTa = hit ? (hit.Tahun_Ajaran || ta) : ta;
+      negEditingId = hit ? String(hit.ID_Negosiasi || '') : '';
+      const hitStu = hit ? (posState.students || []).find(s => s.ID_Siswa === hit.ID_Siswa) : null;
+      const modalTa = populateNegTaSelect_(hit ? (hit.Tahun_Ajaran || ta) : ta, hitStu);
       negTargetOptionsCache = buildTargetBiayaOptionsUI(modalTa);
       const defaultKat = negTargetOptionsCache.some(o => o.value === 'SPP') ? 'SPP' : (negTargetOptionsCache[0]?.value || 'SEMUA');
 
-      document.getElementById('negTa').value = modalTa;
       document.getElementById('negKondisi').value = hit ? resolveNegKondisiUI(hit) : 'Yatim / Piatu';
       document.getElementById('negOnlyYatimFilter').checked = false;
       document.getElementById('negStatus').value = hit ? (hit.Status_Aktif || 'Aktif') : 'Aktif';
