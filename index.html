@@ -2828,6 +2828,19 @@
       return DEFAULT_POS_API_URL;
     }
 
+    function notifyPosMutated_(fn) {
+      if (!/^(save|delete|update|create|generate|process|void|submit|execute|sync|approve|reject|toggle|upload|import|bulk|reset|copy|record|mark)/i.test(String(fn || ''))) return;
+      const msg = { type: 'alqalam-module-mutated', sourceApp: 'possiswa', fn: String(fn || ''), ts: Date.now() };
+      try { localStorage.setItem('ALQALAM_LAST_MUTATION_V1', String(msg.ts)); } catch (e) {}
+      try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (e) {}
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          if (!window.__alqalamSyncBc) window.__alqalamSyncBc = new BroadcastChannel('alqalam_erp_sync_v1');
+          window.__alqalamSyncBc.postMessage(msg);
+        }
+      } catch (e) {}
+    }
+
     async function callPosApi(fn, args = []) {
       if (isRunningInsideGas()) {
         return new Promise((resolve, reject) => {
@@ -2835,7 +2848,10 @@
             .withSuccessHandler(res => {
               if (!res) reject(new Error('Respon kosong dari server GAS (' + fn + '). Pastikan izin akses sudah disetujui dan deploy versi terbaru.'));
               else if (res.success === false) reject(new Error(res.error || 'Proses gagal.'));
-              else resolve(res);
+              else {
+                notifyPosMutated_(fn);
+                resolve(res);
+              }
             })
             .withFailureHandler(err => reject(err));
           if (typeof runner[fn] === 'function') runner[fn].apply(runner, args);
@@ -2854,6 +2870,7 @@
       let parsed;
       try { parsed = JSON.parse(text); } catch (e) { throw new Error('Respon server bukan JSON valid.'); }
       if (!parsed || parsed.success === false) throw new Error((parsed && parsed.error) || 'Proses server gagal.');
+      notifyPosMutated_(fn);
       return parsed;
     }
 
@@ -3121,13 +3138,39 @@
       document.getElementById('sidebarNavWrap')?.classList.toggle('hidden');
     }
 
-    async function reloadPosData(showToast, forceFullSync) {
-      const needFull = !!forceFullSync || !posState.students || !posState.students.length;
+    let __posAutoSyncTimer = null;
+    let __posLastSyncAt = 0;
+    function schedulePosAutoSync_() {
+      if (!posState || !posState.user) return;
+      if (Date.now() - __posLastSyncAt < 1800) return;
+      clearTimeout(__posAutoSyncTimer);
+      __posAutoSyncTimer = setTimeout(() => {
+        if (!posState || !posState.user) return;
+        __posLastSyncAt = Date.now();
+        reloadPosData(false, true, true);
+      }, 250);
+    }
+    window.addEventListener('message', ev => {
+      if (ev && ev.data && ev.data.type === 'alqalam-auto-sync') schedulePosAutoSync_();
+    });
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        if (!window.__alqalamSyncBc) window.__alqalamSyncBc = new BroadcastChannel('alqalam_erp_sync_v1');
+        window.__alqalamSyncBc.addEventListener('message', ev => {
+          const d = ev && ev.data;
+          if (d && d.type === 'alqalam-module-mutated' && d.sourceApp !== 'possiswa') schedulePosAutoSync_();
+        });
+      }
+    } catch (e) {}
+
+    async function reloadPosData(showToast, forceFullSync, forceBypassCache) {
+      const bypass = !!(showToast || forceBypassCache);
+      const needFull = !!forceFullSync || bypass || !posState.students || !posState.students.length;
       try {
         if (needFull) {
-          const snap = !showToast ? await idbGetCachePos_(POS_IDB_KEY) : null;
-          const clientVer = (!showToast && snap && snap.dataVersion && snap.data) ? snap.dataVersion : '';
-          let data = await callPosApi('getInitialPosAppData', [!!showToast, true, clientVer]);
+          const snap = !bypass ? await idbGetCachePos_(POS_IDB_KEY) : null;
+          const clientVer = (!bypass && snap && snap.dataVersion && snap.data) ? snap.dataVersion : '';
+          let data = await callPosApi('getInitialPosAppData', [bypass, true, clientVer]);
           if (data && data.unchanged && snap && snap.data) {
             if (posState.students && posState.students.length) return;
             data = snap.data;
