@@ -5856,11 +5856,11 @@
       if (btn) btn.disabled = true;
       try {
         const res = await callPosApi('syncStudentUnpaidInvoices', [st.ID_Siswa, ta]);
-        await reloadPosData(false);
+        await reloadPosData(false, true, true);
         alert(
           res.updatedCount > 0
             ? `Berhasil menyinkronkan ${res.updatedCount} tagihan Belum Bayar milik ${st.Nama_Lengkap}.`
-            : `Semua tagihan Belum Bayar milik ${st.Nama_Lengkap} sudah sesuai tarif & status terbaru.`
+            : `Semua tagihan Belum Bayar milik ${st.Nama_Lengkap} sudah sesuai tarif & status terbaru${res.paidSkipped > 0 ? ' (' + res.paidSkipped + ' tagihan dilewati karena sudah ada pembayaran)' : ''}.`
         );
       } catch (err) {
         alert('Gagal sinkron tagihan siswa: ' + (err.message || err));
@@ -9170,7 +9170,7 @@
           if (res.Asal_Sekolah !== undefined) stu.Asal_Sekolah = res.Asal_Sekolah;
         }
         renderSiblingLinksSection();
-        if (autoSync) await reloadPosData(false);
+        if (autoSync) await reloadPosData(false, true, true);
         const syncMsg = res.syncResult && res.syncResult.updatedCount > 0
           ? ` Tagihan belum bayar berhasil dihitung ulang (${res.syncResult.updatedCount} tagihan).`
           : '';
